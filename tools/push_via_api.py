@@ -56,7 +56,10 @@ def api(method, path, payload=None, retries=4):
                 return json.loads(body) if body.strip() else {}
         except urllib.error.HTTPError as e:
             detail = e.read().decode("utf-8", "replace")[:400]
-            if e.code in (500, 502, 503, 429) and attempt < retries - 1:
+            # The local proxy sometimes returns an HTML 400 under load.
+            # Retry those; a real GitHub API 400 is JSON and must fail fast.
+            proxy_400 = e.code == 400 and detail.lstrip().startswith("<")
+            if (e.code in (500, 502, 503, 429) or proxy_400) and attempt < retries - 1:
                 time.sleep(2 * (attempt + 1))
                 continue
             raise ApiError(f"{method} {path} -> HTTP {e.code}: {detail}", e.code)
@@ -128,7 +131,7 @@ def main():
 
     tree_items = []
     done = 0
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    with ThreadPoolExecutor(max_workers=2) as pool:
         futures = [pool.submit(upload_one, e) for e in entries]
         for fut in as_completed(futures):
             tree_items.append(fut.result())
@@ -141,7 +144,8 @@ def main():
     print(f"tree created: {tree['sha'][:10]}")
 
     commit_payload = {
-        "message": "Endgros v3.0 ECLIPSE - full source, charts and chart builder",
+        "message": os.environ.get("COMMIT_MSG",
+            "Endgros v3.0 ECLIPSE - full source, charts and chart builder"),
         "tree": tree["sha"],
     }
     if parent:

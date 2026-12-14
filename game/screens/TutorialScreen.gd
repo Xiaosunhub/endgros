@@ -23,7 +23,7 @@ const STEPS := [
 	 "how": "Just HOLD a key down (or HOLD the mouse button)\nas the bar passes. No tapping needed. Perfect: +/-100ms."},
 	{"type": EndChart.FLICK, "name": "FLICK", "color": Color(1.0, 0.45, 0.75),
 	 "head": "PINK BAR  /  FLICK",
-	 "how": "SWIPE with the mouse (a quick drag in ANY direction)\nas it lands. Clicks and key presses don't count. Perfect: +/-140ms."},
+	 "how": "SWIPE it as it lands: press two adjacent number keys quickly\n(e.g. 1 then 2), or drag the mouse in ANY direction.\nA single click / key press doesn't count. Perfect: +/-140ms."},
 	{"type": EndChart.HOLD, "name": "HOLD", "color": Color(0.04, 0.74, 0.97),
 	 "head": "LONG BLUE  /  HOLD",
 	 "how": "Press and KEEP HOLDING until the tail clears the ring.\nLet go early and it is LOST. A brief slip is forgiven."},
@@ -56,6 +56,9 @@ var progress: ProgressBar
 var _pointer_down := false
 var _pointer_pos := Vector2.ZERO
 var _pointer_travel := 0.0
+# Two adjacent number keys pressed quickly = a flick swipe.
+var _last_flick_cell := -1
+var _last_flick_t := -1e9
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -342,7 +345,15 @@ func _input(event: InputEvent) -> void:
 		if type == EndChart.TAP:
 			_success()
 		elif type == EndChart.FLICK:
-			_hint("SWIPE with the mouse — a key press is just a click")
+			# Two adjacent keys in quick succession = swipe (e.g. 1 then 2).
+			if _last_flick_cell >= 0 and absi(cell - _last_flick_cell) == 1 \
+					and t - _last_flick_t <= 0.25:
+				_last_flick_cell = -1
+				_success()
+			else:
+				_last_flick_cell = cell
+				_last_flick_t = t
+				_hint("SWIPE: press two adjacent keys fast (1 then 2), or drag the mouse")
 		elif type == EndChart.HOLD:
 			hold_start = t
 			hold_cell = cell

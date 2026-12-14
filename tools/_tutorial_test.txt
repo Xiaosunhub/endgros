@@ -9,8 +9,8 @@ PASS A7 flick step entered
 PASS A8 flick key press does NOT pass (swipe required)
 PASS A8b flick swipe passes
 PASS A9 hold step entered
-A10 press at t=2267
-A10 state: done=true failed=false hold_start=2334 t=3042 step=4
+A10 press at t=2200
+A10 state: done=true failed=false hold_start=2206 t=2893 step=4
 PASS A10 hold keyboard success
 PASS A11 no false LOST after success
 PASS A12 tutorial finished emitted once

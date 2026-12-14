@@ -119,11 +119,28 @@ func is_diff_unlocked(song_id: String, diff_name: String) -> bool:
 ## Songs installed locally but not listed in any chapter show up under
 ## FREE PLAY (always unlocked).
 
+## Ten chapters (user). Chapters without songs yet are "coming soon":
+## they stay locked until the nearest previous chapter WITH a boss song
+## is cleared, so the chain never skips ahead.
 const CHAPTERS := [
 	{"id": "ch1", "name": "CHAPTER 1 · FIRST LIGHT", "songs": ["grrrls", "breakover"]},
 	{"id": "ch2", "name": "CHAPTER 2 · NIGHTFALL", "songs": ["beethoven"]},
 	{"id": "ch3", "name": "CHAPTER 3 · AFTER DAWN", "songs": ["afterdawn", "rush_e"]},
+	{"id": "ch4", "name": "CHAPTER 4 · NEON STORM", "songs": ["neon_overdrive"]},
+	{"id": "ch5", "name": "CHAPTER 5 · CROSSFIRE", "songs": []},
+	{"id": "ch6", "name": "CHAPTER 6 · DEEP ECHO", "songs": []},
+	{"id": "ch7", "name": "CHAPTER 7 · SILVER WING", "songs": []},
+	{"id": "ch8", "name": "CHAPTER 8 · MIDNIGHT LAB", "songs": []},
+	{"id": "ch9", "name": "CHAPTER 9 · STARFALL", "songs": []},
+	{"id": "ch10", "name": "CHAPTER 10 · FINALE", "songs": []},
 ]
+
+## Nearest previous chapter (<= idx-1) that actually contains a boss song.
+func _prev_boss_chapter(idx: int) -> int:
+	var j := idx - 1
+	while j >= 0 and chapter_boss_id(j) == "":
+		j -= 1
+	return j
 
 func chapter_index_for_song(song_id: String) -> int:
 	for i in range(CHAPTERS.size()):
@@ -135,12 +152,17 @@ func chapter_boss_id(chapter_idx: int) -> String:
 	if chapter_idx < 0 or chapter_idx >= CHAPTERS.size():
 		return ""
 	var list: Array = CHAPTERS[chapter_idx]["songs"]
+	if list.is_empty():
+		return ""
 	return String(list[list.size() - 1])
 
 func is_chapter_unlocked(idx: int) -> bool:
 	if idx <= 0 or idx >= CHAPTERS.size():
 		return true
-	var boss := chapter_boss_id(idx - 1)
+	var j := _prev_boss_chapter(idx)
+	if j < 0:
+		return true
+	var boss := chapter_boss_id(j)
 	if not SongLibrary.has_song(boss):
 		return true  # cannot gate on absent content
 	for d in ["EZ", "HD", "IN", "IM"]:
@@ -149,7 +171,10 @@ func is_chapter_unlocked(idx: int) -> bool:
 	return false
 
 func chapter_unlock_hint(chapter_idx: int) -> String:
-	var boss := chapter_boss_id(chapter_idx - 1)
+	var j := _prev_boss_chapter(chapter_idx)
+	if j < 0:
+		return ""
+	var boss := chapter_boss_id(j)
 	var boss_title := boss
 	if SongLibrary.has_song(boss):
 		for s in SongLibrary.all_songs():

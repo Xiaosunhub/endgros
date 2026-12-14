@@ -14,6 +14,7 @@ class State:
 const DESIGN_WIDTH := 1600.0
 const DESIGN_HEIGHT := 900.0
 const BASE_LANE_SPACING := 420.0
+const LANE_COUNT := 10  ## keys 1..0; notes spread evenly across all ten cells
 
 var events: Array[Dictionary] = []
 var start_time: float = -INF
@@ -41,19 +42,10 @@ static func design_offset() -> Vector2:
 	return Vector2((viewport_size.x - DESIGN_WIDTH) * 0.5,
 			viewport_size.y - DESIGN_HEIGHT)
 
-## Horizontal position of a lane along the line direction (4 lanes centered).
-## Spacing scales with viewport width so notes stay spread on wide screens.
-static func lane_offset(lane: int, spacing: float = -1.0) -> float:
-	if spacing < 0.0:
-		spacing = BASE_LANE_SPACING * viewport_size.x / DESIGN_WIDTH
-	return (float(clampi(lane, 0, 3)) - 1.5) * spacing
-
-## Lane offset fitted to the part of the judgment line that is actually
-## visible. When the line rotates toward vertical, the 4 lanes stack along
-## the short screen axis; a fixed width-based spacing would push lanes 2/3
-## past the bottom edge and get clipped. Here we intersect the line with the
-## viewport, then spread the lanes evenly across that visible segment.
-static func lane_offset_for(lane: int, st: State) -> float:
+## Visible span of the judgment line, in world units along st.direction.
+## Shared by lane_offset_for and KeyCells.note_span so notes and the ten key
+## cells land on exactly the same coordinates.
+static func visible_span(st: State) -> Dictionary:
 	var d := st.direction
 	var c := st.pos
 	var w := viewport_size.x
@@ -70,12 +62,27 @@ static func lane_offset_for(lane: int, st: State) -> float:
 			var t2 := (lim - cv) / dv
 			t_min = maxf(t_min, minf(t1, t2) + margin)
 			t_max = minf(t_max, maxf(t1, t2) - margin)
-	if t_max <= t_min:
-		return lane_offset(lane)
 	var base := BASE_LANE_SPACING * w / DESIGN_WIDTH
+	if t_max <= t_min:
+		return {"start": -1.5 * base, "end": 1.5 * base}
+	# Keep the same total on-screen width the old 4-lane layout used (3 spacings).
 	var spacing := minf(base, (t_max - t_min) / 3.0)
 	var center := (t_min + t_max) * 0.5
-	return center + (float(clampi(lane, 0, 3)) - 1.5) * spacing
+	return {"start": center - 1.5 * spacing, "end": center + 1.5 * spacing}
+
+## Horizontal position of a lane along the line direction. Ten lanes (keys
+## 1..0) are spread evenly across the visible span; lane N sits at the centre
+## of cell N, matching KeyCells so keyboard cells and notes line up exactly.
+static func lane_offset(lane: int, span: Dictionary) -> float:
+	var start := float(span["start"])
+	var cell_w := (float(span["end"]) - start) / float(LANE_COUNT)
+	return start + (float(clampi(lane, 0, LANE_COUNT - 1)) + 0.5) * cell_w
+
+## Lane offset fitted to the visible part of the judgment line. Ten lanes are
+## distributed evenly across that span (one per keyboard cell).
+static func lane_offset_for(lane: int, st: State) -> float:
+	return lane_offset(lane, visible_span(st))
+
 
 func _init(keyframes: Array[Dictionary] = [], id: int = 0,
 		is_viewport_space: bool = false) -> void:

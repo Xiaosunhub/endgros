@@ -47,15 +47,19 @@ var _combo_tween: Tween
 # Four-key input model (Phigros semantics):
 #   TAP  blue  - tap it
 #   DRAG yellow - just catch it (held key / pointer nearby, no click needed)
-#   FLICK pink  - must SWIPE with the pointer (travel >= threshold). A plain
-#                 click or a keyboard press does NOT judge a flick.
+#   FLICK pink  - must SWIPE. Pointer: travel >= threshold. Keyboard: press
+#                 two adjacent number keys quickly (e.g. 1 then 2 = swipe
+#                 from cell1 to cell2). A single key press does NOT judge it.
 #   HOLD long blue - press and HOLD until the tail; early release = LOST
 const FLICK_SWIPE_MIN := 24.0
+const FLICK_KEY_SEQ_MS := 180.0  # max gap between the two adjacent key presses
 var pointer_down := false
 var pointer_pos := Vector2.ZERO
 var pointer_travel := 0.0
 var active_holds: Array[Dictionary] = []  # {note:int, cell:int, tail:float}
 var _flick_nagged: Dictionary = {}
+var _last_key_cell := -1           # most recently pressed key cell
+var _last_key_press_ms := -1e9     # song_time of that press (for flick sequences)
 
 # --- Perf: notes are time-sorted; judgement scans use cursors / binary
 # search windows instead of sweeping every note each frame. ---
@@ -504,7 +508,11 @@ func _input(event: InputEvent) -> void:
 		if cell >= 0:
 			key_cells.set_pressed(cell, event.pressed)
 			if event.pressed:
-				_try_hit_cell(cell)
+				# Two adjacent keys pressed back-to-back form a flick swipe.
+				if not _try_key_flick(cell):
+					_try_hit_cell(cell)
+				_last_key_cell = cell
+				_last_key_press_ms = song_time
 			return
 		for i in range(4):
 			if event.is_action_pressed("lane_%d" % i):
@@ -586,11 +594,45 @@ func _pick_earliest(cands: Array[int]) -> int:
 			best = i
 	return best
 
+func _try_key_flick(cell: int) -> bool:
+	# Keyboard flick: two adjacent number keys pressed quickly (e.g. 1 then 2)
+	# act as a swipe across the cells. Only the FLICK note type is judged here,
+	# within the Phigros flick window (+/-140ms, Perfect only). Returns true if
+	# a flick was consumed so the same key press isn't also treated as a tap.
+	if chart == null or tracks.is_empty():
+		return false
+	if _last_key_cell < 0 or absi(cell - _last_key_cell) != 1:
+		return false
+	if song_time - _last_key_press_ms > FLICK_KEY_SEQ_MS:
+		return false
+	var from_cell := _last_key_cell
+	var i := _window_lower_bound(song_time - 140.0)
+	var t_max := song_time + 140.0
+	var nn := _nts.size()
+	var best := -1
+	var best_dt := INF
+	while i < nn and _nts[i] <= t_max:
+		if states[i] == 0 and _ntypes[i] == EndChart.FLICK:
+			var note_cell := key_cells.cell_for_point(
+					_note_pos_at(_nlines[i], _nlanes[i]), _track_for(0).sample(song_time))
+			if note_cell == from_cell or note_cell == cell:
+				var dt := absf(song_time - _nts[i])
+				if dt < best_dt:
+					best_dt = dt
+					best = i
+		i += 1
+	if best < 0:
+		return false
+	# Consume the first press so it can't later pair into a second flick.
+	_last_key_cell = -1
+	_apply_hit(best, cell)
+	return true
+
 func _try_hit_cell(cell: int) -> void:
 	# Keyboard cell hit: project each pending note onto the main judgment
 	# line and only accept notes whose projection falls inside the cell.
-	# FLICK is excluded — a key press is a "click", not a swipe (the note
-	# shows a SWIPE! hint instead). Each candidate must ALSO be inside its
+	# FLICK is excluded (it needs a two-key swipe — see _try_key_flick); the
+	# note shows a SWIPE! hint instead. Each candidate must ALSO be inside its
 	# own type's judgement window (drag +/-100, hold +/-180, tap +/-220).
 	if chart == null or tracks.is_empty():
 		return

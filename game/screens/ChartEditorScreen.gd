@@ -3,7 +3,7 @@ extends Control
 ## Endergros_charts_build — in-game chart editor.
 ##
 ## Pick a song (audio + art borrowed from an installed pack), place notes on
-## a 4-lane playfield against the beat grid, then export a playable .endmsc
+## a 10-lane playfield (keys 1-0) against the beat grid, then export a playable .endmsc
 ## into the local library (user://endgros_packs).
 
 signal back_requested
@@ -16,7 +16,10 @@ const TYPE_COLORS := {
 	2: Color(1.0, 0.42, 0.65),
 	3: Color(1.0, 0.85, 0.25),
 }
-const DIFFS := ["EZ", "HD", "IN", "IM"]
+const DIFFS := ["EZ", "HD", "IN", "Im", "AT"]
+const LANE_COUNT := 10
+const NOTE_X0 := 400.0
+const NOTE_DX := 86.6667
 
 var songs: Array[Dictionary] = []
 var song_idx := -1
@@ -298,9 +301,9 @@ func _snap_ms(t_ms: float) -> float:
 
 func _field_rect() -> Rect2:
 	var vp := get_viewport_rect().size
-	var lane_w := clampf(vp.x / 10.0, 70.0, 150.0)
-	var w := lane_w * 4.0
-	var left := (vp.x - w) * 0.62
+	var lane_w := clampf((vp.x - 380.0) / float(LANE_COUNT), 48.0, 110.0)
+	var w := lane_w * LANE_COUNT
+	var left := vp.x - w - 16.0
 	return Rect2(left, 0.0, w, vp.y)
 
 func _time_from_y(my: float) -> float:
@@ -308,7 +311,7 @@ func _time_from_y(my: float) -> float:
 
 func _lane_from_x(mx: float) -> int:
 	var fr := _field_rect()
-	return clampi(int((mx - fr.position.x) / fr.size.x * 4.0), 0, 3)
+	return clampi(int((mx - fr.position.x) / fr.size.x * LANE_COUNT), 0, LANE_COUNT - 1)
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
@@ -349,7 +352,7 @@ func _note_y(t_ms: float) -> float:
 
 func _place_note(t_ms: float, lane: int) -> void:
 	var n := {"t": roundf(t_ms), "lane": lane, "type": note_type,
-			"x": 400.0 + lane * 260.0, "y": 700.0, "line": 0, "size": 170}
+			"x": NOTE_X0 + lane * NOTE_DX, "y": 700.0, "line": 0, "size": 170}
 	if note_type == 1:
 		n["d"] = roundf(hold_beats * _beat_ms())
 	var arr: Array = diff_notes[current_diff]
@@ -395,12 +398,16 @@ func _draw() -> void:
 	field_w = fr.size.x
 	y_line = vp.y - 150.0
 	view_h = vp.y
-	var lane_w := fr.size.x / 4.0
+	var lane_w := fr.size.x / float(LANE_COUNT)
 
-	# lanes
-	for i in range(4):
+	# lanes + keyboard labels (1..0)
+	var font := get_theme_default_font()
+	for i in range(LANE_COUNT):
 		var col := Color(1, 1, 1, 0.06) if i % 2 == 0 else Color(1, 1, 1, 0.02)
 		draw_rect(Rect2(fr.position.x + i * lane_w, 0, lane_w, vp.y), col)
+		draw_string(font, Vector2(fr.position.x + i * lane_w + lane_w * 0.5 - 5.0, vp.y - 8.0),
+				str((i + 1) % LANE_COUNT), HORIZONTAL_ALIGNMENT_LEFT, -1, 14,
+				Color(0.65, 0.85, 1.0, 0.55))
 	# beat grid lines
 	var g := _grid_ms()
 	var strong := _beat_ms()
@@ -420,7 +427,6 @@ func _draw() -> void:
 	for n in diff_notes[current_diff]:
 		_draw_note(n, fr)
 	# playhead time
-	var font := get_theme_default_font()
 	draw_string(font, Vector2(fr.position.x, 24), "%6.2f s" % (now_ms / 1000.0),
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.8))
 	# snap indicator on judgment line
@@ -430,7 +436,7 @@ func _draw() -> void:
 
 func _draw_note(n: Dictionary, fr: Rect2) -> void:
 	var lane := int(n.get("lane", 0))
-	var lane_w := fr.size.x / 4.0
+	var lane_w := fr.size.x / float(LANE_COUNT)
 	var x := fr.position.x + lane * lane_w + 6.0
 	var w := lane_w - 12.0
 	var col: Color = TYPE_COLORS.get(int(n.get("type", 0)), Color.WHITE)

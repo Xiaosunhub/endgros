@@ -81,16 +81,25 @@ func _ready() -> void:
 		logln("DRAG key-catch (cell %d) -> state=%d (want 1)" % [cell, g.states[drag2_i]])
 		g.key_cells.set_pressed(cell, false)
 
-	# --- FLICK: keyboard press must NOT judge it (swipe-only now) ---
+	# --- FLICK: a SINGLE key press must NOT judge it (needs a two-key swipe) ---
 	if flick_i >= 0:
 		var n4: Dictionary = chart.notes[flick_i]
 		await _goto(float(n4["t"]) - 80.0)
 		var st4: LineTrack.State = g._track_for(0).sample(g.song_time)
 		var cell4 := g.key_cells.cell_for_point(g._note_pos(n4), st4)
+		g._last_key_cell = -1  # ensure no leftover swipe sequence
 		g.key_cells.set_pressed(cell4, true)
 		g._try_hit_cell(cell4)
-		logln("FLICK key press -> state=%d (want 0, swipe required)" % g.states[flick_i])
+		logln("FLICK single key -> state=%d (want 0)" % g.states[flick_i])
 		g.key_cells.set_pressed(cell4, false)
+		# --- FLICK: two adjacent keys in quick succession = swipe ---
+		await _goto(float(n4["t"]) - 60.0)
+		var from := maxi(0, cell4 - 1) if cell4 > 0 else cell4 + 1
+		g._last_key_cell = from
+		g._last_key_press_ms = g.song_time - 60.0
+		var judged := g._try_key_flick(cell4)
+		logln("FLICK key swipe %d->%d -> judged=%s state=%d (want true/1)"
+				% [from, cell4, str(judged), g.states[flick_i]])
 
 	# --- FLICK: plain pointer tap must NOT hit, real swipe must ---
 	if flick2_i >= 0:

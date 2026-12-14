@@ -33,7 +33,7 @@ func _draw() -> void:
 		var st: LineTrack.State = tr.sample(now_ms)
 		if st.alpha <= 0.01:
 			continue
-		for lane in range(4):
+		for lane in range(LineTrack.LANE_COUNT):
 			var off := LineTrack.lane_offset_for(lane, st)
 			var c := st.pos + st.direction * off
 			var hot := pulse_amt if (pulse_amt > 0.0 and tr.line_id == _pulse_line and lane == _pulse_lane) else 0.0

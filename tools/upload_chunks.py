@@ -45,17 +45,32 @@ HDR = {
 }
 
 
-def api(method, path, body=None):
-    req = urllib.request.Request(API + path,
-                                 data=json.dumps(body).encode() if body else None,
-                                 headers=HDR, method=method)
-    try:
-        with urllib.request.urlopen(req, timeout=600) as r:
-            return json.loads(r.read().decode())
-    except urllib.error.HTTPError as e:
-        detail = e.read().decode(errors="replace")
-        print("HTTP %d on %s %s -> %s" % (e.code, method, path, detail[:400]), flush=True)
-        raise
+def api(method, path, body=None, attempts=5):
+    """GitHub API call with retry for throttled / flaky connections."""
+    import time
+    data = json.dumps(body).encode() if body else None
+    last = None
+    for n in range(1, attempts + 1):
+        req = urllib.request.Request(API + path, data=data, headers=HDR, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=600) as r:
+                return json.loads(r.read().decode())
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode(errors="replace")
+            last = e
+            if e.code < 500 and e.code != 429:
+                print("HTTP %d on %s %s -> %s" % (e.code, method, path, detail[:400]), flush=True)
+                raise
+            print("HTTP %d on %s %s (try %d/%d), retrying" % (
+                e.code, method, path, n, attempts), flush=True)
+        except Exception as e:  # URLError / IncompleteRead / TLS resets
+            last = e
+            print("net error on %s %s: %s (try %d/%d)" % (
+                method, path, e, n, attempts), flush=True)
+        if n < attempts:
+            import random
+            time.sleep(min(20, 2 ** n) + random.random())
+    raise last
 
 
 TREE_SHAS = {}

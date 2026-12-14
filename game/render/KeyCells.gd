@@ -36,29 +36,9 @@ func clear_all() -> void:
 ## occupy: same math as LineTrack.lane_offset_for, but returning the full
 ## centered region covered by lanes 0..3.
 static func note_span(st: LineTrack.State) -> Dictionary:
-	var d := st.direction
-	var c := st.pos
-	var w := LineTrack.viewport_size.x
-	var h := LineTrack.viewport_size.y
-	var margin := 118.0
-	var t_min := -INF
-	var t_max := INF
-	for axis in range(2):
-		var dv := d.x if axis == 0 else d.y
-		var cv := c.x if axis == 0 else c.y
-		var lim := w if axis == 0 else h
-		if absf(dv) > 0.0001:
-			var t1 := (0.0 - cv) / dv
-			var t2 := (lim - cv) / dv
-			t_min = maxf(t_min, minf(t1, t2) + margin)
-			t_max = minf(t_max, maxf(t1, t2) - margin)
-	if t_max <= t_min:
-		return {"start": -1.5 * LineTrack.BASE_LANE_SPACING * w / LineTrack.DESIGN_WIDTH,
-				"end": 1.5 * LineTrack.BASE_LANE_SPACING * w / LineTrack.DESIGN_WIDTH}
-	var base := LineTrack.BASE_LANE_SPACING * w / LineTrack.DESIGN_WIDTH
-	var spacing := minf(base, (t_max - t_min) / 3.0)
-	var center := (t_min + t_max) * 0.5
-	return {"start": center - 1.5 * spacing, "end": center + 1.5 * spacing}
+	# Delegate to LineTrack so the ten key cells and the note lanes share the
+	# exact same span; lane L sits at the center of cell L.
+	return LineTrack.visible_span(st)
 
 ## Which cell does a point (world space) project onto, along the main line?
 func cell_for_point(world_pos: Vector2, st: LineTrack.State) -> int:
