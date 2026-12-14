@@ -1,0 +1,9 @@
+# Endgros 加载界面小提示 —— 每行一条。
+# 以 # 开头的行是注释，会被忽略。
+# 读取优先级：exe 同目录 tips.txt > 用户目录(AppData/Roaming/Godot/app_userdata/Endgros) > 游戏内置。
+# 想自定义提示：把本文件复制到 endgros.exe 旁边改完即可，无需重新导出。
+黄键 Drag 接住就行，不用点击。
+红键 Flick 要滑动，纯点击无效。
+长蓝键 Hold 按住到尾，提前松手会断连。
+判定总差一点？去 SETTINGS 里调 JUDGE OFFSET。
+十键 1-0 对应判定线上的格子，按数字键即可命中。

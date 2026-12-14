@@ -1,0 +1,115 @@
+class_name LineRenderer
+extends Node2D
+## Renders main and transient judgment lines with a flowing shader and trails.
+
+const LINE_LENGTH := 1000.0
+
+var tracks: Array[LineTrack] = []
+var transient: Array[LineTrack] = []
+var now_ms := 0.0
+var line_texture: Texture2D = null
+var shader_mat: ShaderMaterial
+## v3.0: hit flashes that travel along the line at the struck position.
+var _hits: Array[Dictionary] = []  # {pos, born, color}
+
+## Trigger a bright, expanding notch at the given world position on the line.
+func pulse(pos: Vector2, color: Color) -> void:
+	_hits.append({"pos": pos, "born": now_ms, "color": color})
+	if _hits.size() > 24:
+		_hits.remove_at(0)
+
+func setup(p_tracks: Array[LineTrack], p_texture: Texture2D) -> void:
+	tracks = p_tracks
+	line_texture = p_texture
+	var shader := load("res://game/shaders/line_glow.gdshader") as Shader
+	if shader:
+		shader_mat = ShaderMaterial.new()
+		shader_mat.shader = shader
+		material = shader_mat
+
+func add_transient(track: LineTrack) -> void:
+	transient.append(track)
+
+func set_time(t: float) -> void:
+	now_ms = t
+	if shader_mat:
+		shader_mat.set_shader_parameter("flow", t * 0.001)
+	# Drop expired hit flashes.
+	var alive: Array[Dictionary] = []
+	for h in _hits:
+		if now_ms - float(h["born"]) < 340.0:
+			alive.append(h)
+	_hits = alive
+	queue_redraw()
+
+func _draw() -> void:
+	var _pu0 := Time.get_ticks_usec()
+	_draw_hits()
+	for tr in tracks:
+		_draw_track(tr)
+	var expired: Array[int] = []
+	for i in range(transient.size()):
+		var tr: LineTrack = transient[i]
+		if tr.end_time < now_ms - 300.0:
+			expired.append(i)
+			continue
+		_draw_track(tr)
+	for i in range(expired.size() - 1, -1, -1):
+		transient.remove_at(expired[i])
+	perf_draw_us += float(Time.get_ticks_usec() - _pu0)
+	perf_draw_calls += 1
+
+## Diagnostics: CPU time spent in _draw since last read.
+var perf_draw_us := 0.0
+var perf_draw_calls := 0
+
+## Expanding bright notch along the main line at each hit location.
+func _draw_hits() -> void:
+	for h in _hits:
+		var age := now_ms - float(h["born"])
+		var f := clampf(age / 340.0, 0.0, 1.0)
+		var col: Color = h["color"]
+		var a := (1.0 - f) * (1.0 - f) * 0.9
+		var p: Vector2 = h["pos"]
+		# Vertical light spike through the line + horizontal streak.
+		var hh := 8.0 + f * 46.0
+		draw_line(p + Vector2(0, -hh), p + Vector2(0, hh),
+				Color(col.r, col.g, col.b, a), 4.0 * (1.0 - f) + 1.0, true)
+		var ww := 26.0 + f * 120.0
+		draw_line(p + Vector2(-ww, 0), p + Vector2(ww, 0),
+				Color(1, 1, 1, a * 0.8), 3.0 * (1.0 - f) + 0.8, true)
+
+func _draw_track(tr: LineTrack) -> void:
+	if not tr.is_active(now_ms):
+		return
+	var st: LineTrack.State = tr.sample(now_ms)
+	if st.alpha <= 0.01:
+		return
+	draw_set_transform(st.pos, st.rot, st.scale)
+	_draw_bar(st.alpha, Color(1, 1, 1))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+func _draw_bar(alpha: float, mod: Color) -> void:
+	# Phigros judgment lines span 250% of the screen width.
+	var line_len := get_viewport_rect().size.x * 2.5
+	var t := now_ms * 0.001
+
+	# Soft cyan aura underneath the white core.
+	for k in range(4):
+		var hh := 10.0 + float(k) * 9.0
+		var a := 0.042 * (1.0 - float(k) * 0.2) * alpha
+		draw_rect(Rect2(-line_len * 0.5, -hh, line_len, hh * 2.0),
+				Color(0.15, 0.65, 1.0, a))
+
+	# Energy pulses travelling along the line (rects: draw_circle is slow).
+	var slot := line_len / 9.0
+	for i in range(9):
+		var x := fmod(t * 420.0 + float(i) * slot, line_len) - line_len * 0.5
+		var a2 := (0.22 + 0.24 * sin(t * 4.0 + float(i))) * alpha
+		draw_rect(Rect2(x - 4.0, -4.0, 8.0, 8.0), Color(0.55, 0.92, 1.0, a2))
+
+	if line_texture != null:
+		draw_texture_rect(line_texture, Rect2(-line_len * 0.5, -12.0, line_len, 24.0), false, Color(mod.r, mod.g, mod.b, alpha))
+	else:
+		draw_rect(Rect2(-line_len * 0.5, -2.0, line_len, 4.0), Color(1.0, 1.0, 1.0, alpha))
+		draw_rect(Rect2(-line_len * 0.5, -7.0, line_len, 14.0), Color(1.0, 1.0, 1.0, alpha * 0.12))

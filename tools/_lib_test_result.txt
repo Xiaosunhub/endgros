@@ -1,0 +1,3 @@
+fetch ok=true count=6 err=-
+download ok=true n=1 errors=[]
+verify ok=true title=Astronomia artist=Tony Igy diffs=["EZ", "HD", "IN", "Im"]

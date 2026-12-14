@@ -1,0 +1,27 @@
+PASS A0 welcome step
+PASS A1 tap step entered
+PASS A2 miss triggers fail
+PASS A3 miss retries SAME step
+PASS A4 tap success on retry
+PASS A5 drag step entered
+PASS A6 drag keyboard success
+PASS A7 flick step entered
+PASS A8 flick key press does NOT pass (swipe required)
+PASS A8b flick swipe passes
+PASS A9 hold step entered
+A10 press at t=2267
+A10 state: done=true failed=false hold_start=2334 t=3042 step=4
+PASS A10 hold keyboard success
+PASS A11 no false LOST after success
+PASS A12 tutorial finished emitted once
+PASS B1 welcome via mouse
+PASS B2 tap via mouse
+PASS B3 drag step (mouse)
+PASS B4 drag via mouse hold
+PASS B5 flick step (mouse)
+PASS B6 flick via swipe
+PASS B7 hold step (mouse)
+PASS B8 hold via mouse
+PASS B9 no false LOST after mouse hold success
+PASS B10 tutorial finished emitted once
+SUMMARY failures=0

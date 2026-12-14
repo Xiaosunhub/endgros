@@ -1,0 +1,31 @@
+# Godot 引擎本体（本机工具，非项目源码）
+.tools/
+
+# 导出的单文件 exe（由源码重新导出，不入仓库）
+endgros_build/
+
+# Godot 编辑器缓存/导入缓存（.import 是资源导入配置，需保留，不忽略）
+.godot/
+**/.godot/
+
+# 构建/解包临时产物（可由 tools 脚本重建）
+tools/_gh_stage/
+tools/_pack_tmp*/
+tools/_shots/
+tools/_chunk_test/
+tools/__pycache__/
+tools/_scan.txt
+tools/_beethoven_music.ogg
+
+# 制谱器导出中间产物
+charts_builder/.godot/
+
+# WorkBuddy 内部笔记/会话数据（非项目交付内容）
+.workbuddy/
+
+# 系统杂项
+Thumbs.db
+.DS_Store
+
+# GitHub 令牌（本地凭证，绝不入库）
+tools/.gh_token

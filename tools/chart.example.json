@@ -1,0 +1,26 @@
+{
+  "_legend": { "type": { "0": "tap", "1": "hold", "2": "flick", "3": "drag", "4": "note becomes judgment line" }, "t": "hit time in ms", "d": "hold duration in ms", "line": "judgment line id" },
+  "meta": {
+    "title": "EXAMPLE CHART",
+    "artist": "YOUR NAME",
+    "bpm": 150,
+    "level": 11
+  },
+  "notes": [
+    { "id": 0, "t": 2000, "lane": 0, "type": 0, "x": 400, "y": 700, "line": 0, "size": 76 },
+    { "id": 1, "t": 2400, "lane": 1, "type": 0, "x": 660, "y": 700, "line": 0, "size": 76 },
+    { "id": 2, "t": 2800, "lane": 2, "type": 1, "d": 600, "x": 920, "y": 700, "line": 0, "size": 80 },
+    { "id": 3, "t": 3200, "lane": 3, "type": 2, "x": 1180, "y": 700, "line": 0, "size": 80 },
+    { "id": 4, "t": 3600, "lane": 1, "type": 3, "x": 660, "y": 700, "line": 0, "size": 80 },
+    { "id": 5, "t": 4000, "lane": 1, "type": 4, "x": 660, "y": 430, "line": 0, "size": 170, "line_rot": 1.5708 }
+  ],
+  "line_events": [
+    { "t": 0, "x": 800, "y": 700, "rot": 0, "sx": 1, "sy": 1, "alpha": 1, "ease": "smooth", "line": 0 },
+    { "t": 4000, "x": 500, "y": 600, "rot": 0.35, "sx": 1.1, "sy": 1.1, "alpha": 1, "ease": "smooth", "line": 0 },
+    { "t": 8000, "x": 1100, "y": 500, "rot": -0.4, "sx": 1, "sy": 1, "alpha": 1, "ease": "smooth", "line": 0 }
+  ],
+  "effects": [
+    { "t": 4000, "type": "flash", "amount": 0.2 },
+    { "t": 8000, "type": "shake", "amount": 8 }
+  ]
+}

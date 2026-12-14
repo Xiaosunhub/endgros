@@ -1,0 +1,7 @@
+songs seen: 6
+audio loaded: true len_ms=133418
+notes placed: 4
+status: exported user://endgros_packs/_editor_selftest.endmsc | (1 difficulties, 4 notes) — restart song list to see it
+describe_pack ok=true err=-
+exported id=_editor_selftest diffs=1 audio=audio.ogg
+screenshot saved

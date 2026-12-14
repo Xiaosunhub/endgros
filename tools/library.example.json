@@ -1,0 +1,12 @@
+{
+  "name": "endgros song library",
+  "songs": [
+    {
+      "id": "neon_overdrive",
+      "title": "NEON OVERDRIVE",
+      "artist": "ENDGROS SYSTEM",
+      "endmsc": "neon_overdrive.endmsc",
+      "url": "https://raw.githubusercontent.com/YOUR_NAME/YOUR_REPO/main/packs/neon_overdrive.endmsc"
+    }
+  ]
+}

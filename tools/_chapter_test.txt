@@ -1,0 +1,24 @@
+ch0 unlocked=true
+ch1 unlocked=false
+ch2 unlocked=false
+ch1 hint=Clear Breakover with A or better (any difficulty) to unlock
+after breakover A -> ch1 unlocked=true
+after breakover A -> ch2 unlocked=false
+breakover B -> ch1 unlocked=false
+grrrls chapter=0
+afterdawn chapter=2
+demo chapter=-1
+boss of ch2=beethoven
+rows kinds={ "header": 4, "song": 6, "locked": 1 } items=11
+list:
+  0[header] ──  CHAPTER 1 · FIRST LIGHT
+  1[song] GRRRLS      AViVA
+  2[song] Breakover      Unknown
+  3[header] ──  CHAPTER 2 · NIGHTFALL
+  4[song] Astronomia      Tony Igy
+  5[song] Beethoven Blessing      Nauts
+  6[header] ──  CHAPTER 3 · AFTER DAWN  —  LOCKED
+  7[locked]       Clear Beethoven Blessing with A or better (any difficulty) to unlock
+  8[header] ──  FREE PLAY
+  9[song] NEON OVERDRIVE      ENDGROS SYSTEM
+  10[song] NEON OVERDRIVE (edit)      ENDGROS SYSTEM

@@ -1,0 +1,31 @@
+; Standalone chart editor project — Endgros Charts Builder.
+; config/name must stay "Endgros" so user:// points to the same
+; pack library (user://endgros_packs/) as the main game.
+config_version=5
+
+[application]
+
+config/name="Endgros"
+config/description="Endergros_charts_build — standalone chart editor for Endgros."
+run/main_scene="res://boot.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://icon.png"
+
+[autoload]
+
+GameConfig="*res://game/autoload/GameConfig.gd"
+ChartLoader="*res://game/autoload/ChartLoader.gd"
+SongLibrary="*res://game/autoload/SongLibrary.gd"
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=900
+window/size/resizable=true
+window/stretch/mode="viewport"
+window/stretch/aspect="expand"
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
