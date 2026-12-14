@@ -31,11 +31,18 @@ if not TOKEN:
 OWNER, REPO = "Xiaosunhub", "endgros"
 API = "https://api.github.com"
 HDRS = {
-    "Authorization": f"Bearer {TOKEN}",
+    # Classic tokens (ghp_...) need the `token` scheme, not `Bearer`.
+    "Authorization": f"token {TOKEN}",
     "Accept": "application/vnd.github+json",
     "X-GitHub-Api-Version": "2022-11-28",
     "User-Agent": "endgros-api-push",
 }
+
+
+class ApiError(RuntimeError):
+    def __init__(self, message, code):
+        super().__init__(message)
+        self.code = code
 
 
 def api(method, path, payload=None, retries=4):
@@ -52,7 +59,7 @@ def api(method, path, payload=None, retries=4):
             if e.code in (500, 502, 503, 429) and attempt < retries - 1:
                 time.sleep(2 * (attempt + 1))
                 continue
-            raise RuntimeError(f"{method} {path} -> HTTP {e.code}: {detail}")
+            raise ApiError(f"{method} {path} -> HTTP {e.code}: {detail}", e.code)
         except Exception as e:
             if attempt < retries - 1:
                 time.sleep(2 * (attempt + 1))
@@ -70,8 +77,12 @@ def ensure_nonempty():
     try:
         api("GET", f"/repos/{OWNER}/{REPO}/contents/README.md")
         return  # already has content
-    except RuntimeError:
-        pass
+    except ApiError as e:
+        # Only a genuine 404 means "empty repo". Never swallow rate-limit /
+        # auth errors here — doing so would create a bogus README commit that
+        # hijacks main and hides the real source commit.
+        if e.code != 404:
+            raise
     readme = (
         "# Endgros\n\n"
         "Godot 4.7.2 rhythm game — full source, song charts and built-in chart editor.\n\n"
@@ -105,21 +116,25 @@ def main():
     except RuntimeError:
         print("no existing main ref; creating new one")
 
-    tree_items = []
-    for i, (mode, path) in enumerate(entries, 1):
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    def upload_one(item):
+        mode, path = item
         raw = git("show", f"HEAD:{path}")
         b64 = base64.b64encode(raw).decode("ascii")
         blob = api("POST", f"/repos/{OWNER}/{REPO}/git/blobs",
                    {"content": b64, "encoding": "base64"})
-        tree_items.append({
-            "path": path,
-            "mode": mode,
-            "type": "blob",
-            "sha": blob["sha"],
-        })
-        if i % 25 == 0 or i == len(entries):
-            print(f"  uploaded {i}/{len(entries)} blobs")
-        time.sleep(0.05)
+        return {"path": path, "mode": mode, "type": "blob", "sha": blob["sha"]}
+
+    tree_items = []
+    done = 0
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        futures = [pool.submit(upload_one, e) for e in entries]
+        for fut in as_completed(futures):
+            tree_items.append(fut.result())
+            done += 1
+            if done % 25 == 0 or done == len(entries):
+                print(f"  uploaded {done}/{len(entries)} blobs", flush=True)
 
     tree = api("POST", f"/repos/{OWNER}/{REPO}/git/trees",
                {"tree": tree_items})
