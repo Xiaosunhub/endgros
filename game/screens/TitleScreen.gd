@@ -33,7 +33,7 @@ func _ready() -> void:
 	tag.position = Vector2(118, 330)
 	add_child(tag)
 
-	# v4.0.0 edition badge (tilted neon chip).
+	# Edition badge (tilted neon chip). Version + codename come from GameConfig.
 	var badge := Panel.new()
 	badge.position = Vector2(get_viewport_rect().size.x - 330.0, 96.0)
 	badge.size = Vector2(230.0, 56.0)
@@ -45,7 +45,7 @@ func _ready() -> void:
 	bsb.set_corner_radius_all(10)
 	badge.add_theme_stylebox_override("panel", bsb)
 	var blabel := Label.new()
-	blabel.text = "✦  v4.0.0  ECLIPSE"
+	blabel.text = "✦  v%s  %s" % [GameConfig.VERSION, GameConfig.CODENAME]
 	blabel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	blabel.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	blabel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -97,7 +97,7 @@ func _ready() -> void:
 	add_child(hint)
 
 	var ver := Label.new()
-	ver.text = "Endgros  v4.0.0  ·  TEN KEYS 1-0"
+	ver.text = "Endgros  v%s  ·  TEN KEYS 1-0" % GameConfig.VERSION
 	ver.position = Vector2(get_viewport_rect().size.x - 300.0,
 			get_viewport_rect().size.y - 40.0)
 	ver.add_theme_font_size_override("font_size", 18)

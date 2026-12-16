@@ -25,6 +25,13 @@ var accuracy_sum: float = 0.0
 ## Phigros result screen: how many hits landed early / late (delta sign).
 var early_count: int = 0
 var late_count: int = 0
+## v4.0.1 CHORD (simultaneous hits) style stats. They are tracked separately
+## from the Phigros judgment so accuracy / rank / 1,000,000-max stay intact.
+var chord_hits: int = 0          # total notes that landed inside a chord
+var chord_groups: int = 0        # number of distinct chord moments (>=2 notes)
+var max_chord: int = 0           # biggest simultaneous group
+var chord_chain: int = 0         # consecutive chord groups without a miss
+var max_chord_chain: int = 0
 
 func _init(note_count: int = 0, strictness: float = 1.0) -> void:
 	total_notes = maxi(note_count, 1)
@@ -58,6 +65,36 @@ func register(grade: int, delta_ms: float = 0.0) -> void:
 	else:
 		combo += 1
 		max_combo = maxi(max_combo, combo)
+
+## Undo a judgment registered earlier. Needed when a HOLD head is judged on
+## press but the hold is later broken: without this the note would count BOTH
+## a Perfect and a Miss, inflating accuracy (v4.0.1 bug fix).
+func retract(grade: int, delta_ms: float = 0.0) -> void:
+	if grade < 0 or grade >= counts.size() or counts[grade] <= 0:
+		return
+	counts[grade] -= 1
+	judged = maxi(0, judged - 1)
+	accuracy_sum = maxf(0.0, accuracy_sum - WEIGHTS[grade])
+	if grade != Grade.MISS and absf(delta_ms) > 0.001:
+		if delta_ms < 0.0:
+			early_count = maxi(0, early_count - 1)
+		else:
+			late_count = maxi(0, late_count - 1)
+
+func break_chord_chain() -> void:
+	chord_chain = 0
+
+func register_chord(group_size: int) -> void:
+	if group_size < 2:
+		return
+	# Called once per hit in the bucket. The 2-note threshold is where the
+	# first note is back-counted, so N notes yield exactly N chord hits.
+	chord_hits += 2 if group_size == 2 else 1
+	if group_size == 2:
+		chord_groups += 1
+		chord_chain += 1
+		max_chord_chain = maxi(max_chord_chain, chord_chain)
+	max_chord = maxi(max_chord, group_size)
 
 func accuracy() -> float:
 	return clampf(accuracy_sum / float(total_notes), 0.0, 1.0)
@@ -97,5 +134,9 @@ func summary() -> Dictionary:
 		"miss": counts[Grade.MISS],
 		"early": early_count,
 		"late": late_count,
+		"chord_hits": chord_hits,
+		"chord_groups": chord_groups,
+		"max_chord": max_chord,
+		"max_chord_chain": max_chord_chain,
 		"total": total_notes,
 	}

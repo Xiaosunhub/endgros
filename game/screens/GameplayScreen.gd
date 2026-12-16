@@ -53,6 +53,10 @@ var _combo_tween: Tween
 #   HOLD long blue - press and HOLD until the tail; early release = LOST
 const FLICK_SWIPE_MIN := 24.0
 const FLICK_KEY_SEQ_MS := 180.0  # max gap between the two adjacent key presses
+## v4.0.1 new gameplay: CHORD — notes sharing a timestamp (the charts contain
+## hundreds of these) hit together build a visible chain. Kept outside the
+## Phigros score/accuracy path so judgment semantics stay untouched.
+const CHORD_WINDOW_MS := 55.0
 var pointer_down := false
 var pointer_pos := Vector2.ZERO
 var pointer_travel := 0.0
@@ -60,6 +64,10 @@ var active_holds: Array[Dictionary] = []  # {note:int, cell:int, tail:float}
 var _flick_nagged: Dictionary = {}
 var _last_key_cell := -1           # most recently pressed key cell
 var _last_key_press_ms := -1e9     # song_time of that press (for flick sequences)
+var _chord_bucket_t := -1e9        # time of the current simultaneous-hit bucket
+var _chord_bucket_size := 0
+var _chord_bucket_pos := Vector2.ZERO
+var _chord_fx_pending := false     # emit one FX burst after the bucket closes
 
 # --- Perf: notes are time-sorted; judgement scans use cursors / binary
 # search windows instead of sweeping every note each frame. ---
@@ -116,6 +124,9 @@ func setup(pack: Dictionary, diff: String, preloaded: Dictionary = {}) -> void:
 	_drag_cursor = 0
 	effect_cursor = 0
 	_last_song_time = -1.0e18
+	_chord_bucket_t = -1e9
+	_chord_bucket_size = 0
+	_chord_fx_pending = false
 	end_ms = chart.duration_ms()
 	offset_ms = float(GameConfig.get_value("judge_offset_ms", 0.0))
 	_build_follow_windows()
@@ -472,6 +483,8 @@ func _process(delta: float) -> void:
 			post_mat.set_shader_parameter("flash_color", effects.flash_color)
 			post_mat.set_shader_parameter("aberration", effects.aberration)
 
+	if _chord_fx_pending and song_time - _chord_bucket_t > CHORD_WINDOW_MS:
+		_flush_chord_fx()
 	_check_misses()
 	_update_holds()
 	_keyboard_catch_drags()
@@ -807,7 +820,13 @@ func _update_holds() -> void:
 			active_holds.remove_at(k)
 			states[note] = 2
 			notes_renderer.mark(note, 3)  # lost: body STAYS dim until tail passes
+			# v4.0.1 bug fix: the head judgment was banked on press. Undo it
+			# before registering MISS, otherwise one note counts twice and
+			# accuracy never drops on a broken hold.
+			judge.retract(int(h.get("grade", EndJudge.Grade.PERFECT)),
+					float(h.get("dt", 0.0)))
 			judge.register(EndJudge.Grade.MISS)
+			judge.break_chord_chain()
 			effects.spawn_text(_note_pos(chart.notes[note]) + Vector2(0, -30),
 					"LOST", Color(1.0, 0.35, 0.45))
 		else:
@@ -831,12 +850,17 @@ func _apply_hit(best: int, bind_cell: int = -2) -> void:
 	var grade := _grade_for_note(n_type, dt2)
 	var hit_pos := _note_pos(n2)
 	_spawn_line_note(n2, best, hit_pos)
+	# v4.0.1 CHORD: notes sharing a timestamp and hit within a tight window
+	# build a chain. Tracked separately so Phigros accuracy/score stay canonical.
+	_register_chord_hit(hit_pos)
 
 	# Phigros: Perfect/Gold fx, Good/Blue fx, Bad = dark red fading note.
 	states[best] = 1 if (grade == EndJudge.Grade.PERFECT
 			or grade == EndJudge.Grade.GOOD) else 2
 	notes_renderer.mark(best, states[best])
 	judge.register(grade, dt2)
+	if grade == EndJudge.Grade.BAD:
+		judge.break_chord_chain()
 	if judge_zones != null:
 		judge_zones.pulse(int(n2.get("line", 0)), int(n2.get("lane", 0)))
 	if line_renderer != null and grade <= EndJudge.Grade.GOOD:
@@ -847,7 +871,7 @@ func _apply_hit(best: int, bind_cell: int = -2) -> void:
 	if int(n2.get("type", 0)) == EndChart.HOLD and states[best] == 1:
 		active_holds.append({"note": best, "cell": bind_cell,
 				"tail": float(n2.get("t", 0.0)) + float(n2.get("d", 0.0)),
-				"grace_until": -1.0})
+				"grace_until": -1.0, "grade": grade, "dt": dt2})
 	if judge.combo > 0 and judge.combo % 50 == 0:
 		effects.spawn_combo(judge.combo)
 	# Judgement colours follow Phigros: Perfect gold, Good blue, Bad red.
@@ -858,6 +882,37 @@ func _apply_hit(best: int, bind_cell: int = -2) -> void:
 	effects.spawn_hit(hit_pos, grade, grade_cols[grade], judge.combo)
 	effects.spawn_text(hit_pos + Vector2(0, -42), EndJudge.GRADE_NAMES[grade], grade_cols[grade])
 	backdrop.hit_pulse()
+
+func _register_chord_hit(pos: Vector2) -> void:
+	# Group hits that land within CHORD_WINDOW_MS of each other. Each bucket
+	# of >=2 notes is one CHORD; its size feeds the style stats and FX.
+	if song_time - _chord_bucket_t > CHORD_WINDOW_MS or song_time < _chord_bucket_t:
+		_flush_chord_fx()
+		_chord_bucket_t = song_time
+		_chord_bucket_size = 0
+		_chord_bucket_pos = pos
+	_chord_bucket_size += 1
+	_chord_bucket_pos = pos
+	if _chord_bucket_size >= 2:
+		judge.register_chord(_chord_bucket_size)
+		_chord_fx_pending = true
+
+func _flush_chord_fx() -> void:
+	if not _chord_fx_pending or _chord_bucket_size < 2:
+		return
+	_chord_fx_pending = false
+	var size := _chord_bucket_size
+	var chain := judge.chord_chain
+	effects.spawn_text(_chord_bucket_pos + Vector2(0, -74),
+			"CHORD x%d" % size, Color(1.0, 0.9, 0.45))
+	if chain >= 2:
+		effects.spawn_text(_chord_bucket_pos + Vector2(0, -108),
+				"CHORD CHAIN %d" % chain, Color(1.0, 0.68, 0.35))
+	if chain > 0 and chain % 10 == 0:
+		effects.spawn_combo(chain)
+	backdrop.hit_pulse()
+	if line_renderer != null:
+		line_renderer.pulse(_chord_bucket_pos, Color(1.0, 0.9, 0.4))
 
 func _spawn_line_note(n: Dictionary, index: int, pos: Vector2) -> void:
 	if int(n.get("type", 0)) != EndChart.LINE_NOTE:
@@ -910,6 +965,7 @@ func _miss_one(i: int) -> void:
 	states[i] = 2
 	notes_renderer.mark(i, 2)
 	judge.register(EndJudge.Grade.MISS)
+	judge.break_chord_chain()
 	effects.spawn_text(_note_pos_at(_nlines[i], _nlanes[i]) + Vector2(0, -30),
 			"MISS", Color(1.0, 0.35, 0.45))
 
@@ -976,6 +1032,7 @@ func _on_quit() -> void:
 func _finish() -> void:
 	if finished_flag:
 		return
+	_flush_chord_fx()
 	finished_flag = true
 	if audio != null:
 		audio.stop()

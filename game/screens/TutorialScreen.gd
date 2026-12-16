@@ -27,6 +27,9 @@ const STEPS := [
 	{"type": EndChart.HOLD, "name": "HOLD", "color": Color(0.04, 0.74, 0.97),
 	 "head": "LONG BLUE  /  HOLD",
 	 "how": "Press and KEEP HOLDING until the tail clears the ring.\nLet go early and it is LOST. A brief slip is forgiven."},
+	{"type": -2, "name": "CHORD", "color": Color(1.0, 0.86, 0.45),
+	 "head": "GOLD FLASH  /  CHORD",
+	 "how": "When TWO bars land at once, press BOTH number keys together.\nChain chords without missing to build CHORD CHAIN."},
 ]
 
 var step := 0
@@ -59,6 +62,9 @@ var _pointer_travel := 0.0
 # Two adjacent number keys pressed quickly = a flick swipe.
 var _last_flick_cell := -1
 var _last_flick_t := -1e9
+# CHORD step: two different keys pressed together.
+var _chord_first_cell := -1
+var _chord_first_t := -1e9
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -194,6 +200,8 @@ func _start_step(idx: int) -> void:
 	any_key_down = false
 	_pointer_travel = 0.0
 	_pointer_down = false
+	_chord_first_cell = -1
+	_chord_first_t = -1e9
 	key_cells.clear_all()
 	var cfg: Dictionary = STEPS[idx]
 	title_label.text = "TUTORIAL  %d / %d     %s" % [idx + 1, STEPS.size(), String(cfg["name"])]
@@ -203,8 +211,16 @@ func _start_step(idx: int) -> void:
 	progress.value = idx
 
 	var type := int(cfg["type"])
-	if type < 0:
+	if type < 0 and type != -2:
 		chart = EndChart.from_dict({"notes": [], "line_events": [], "effects": []})
+	elif type == -2:
+		# CHORD: two simultaneous notes on lanes 3 and 6.
+		chart = EndChart.from_dict({"notes": [
+			{"t": NOTE_T, "lane": 3, "type": EndChart.TAP,
+				"line": 0, "size": 170.0, "id": 0},
+			{"t": NOTE_T, "lane": 6, "type": EndChart.TAP,
+				"line": 0, "size": 170.0, "id": 1},
+		], "line_events": [], "effects": []})
 	else:
 		var n: Dictionary = {"t": NOTE_T, "lane": 1, "type": type,
 				"line": 0, "size": 170.0, "id": 0}
@@ -244,6 +260,10 @@ func _process(delta: float) -> void:
 			else:
 				_start_step(next)
 		return
+	if type == -2:
+		if t > NOTE_T + WINDOW + 100.0:
+			_fail("MISS — press two keys together")
+		return
 	if type < 0:
 		return
 	if type == EndChart.DRAG and (any_key_down or _pointer_down) and absf(t - NOTE_T) <= WINDOW:
@@ -265,14 +285,15 @@ func _success() -> void:
 	feedback_label.text = "PERFECT!"
 	feedback_label.modulate = Color(0.55, 1.0, 0.7, 1.0)
 	feedback_until = t
-	if chart.notes.size() > 0:
-		notes_renderer.mark(0, 1)
+	for ni in range(chart.notes.size()):
+		notes_renderer.mark(ni, 1)
 	var st := line_renderer.get_child_count() # keep reference alive; FX below
 	effects.spawn_hit(Vector2(get_viewport_rect().size.x * 0.5,
 			get_viewport_rect().size.y * 0.72), 0, Color(1, 0.9, 0.5))
 	judge_zones.pulse(0, 1)
+	var fx_text := "CHORD!" if int(STEPS[step]["type"]) == -2 else "PERFECT"
 	effects.spawn_text(Vector2(get_viewport_rect().size.x * 0.5 - 130,
-			get_viewport_rect().size.y * 0.6), "PERFECT", Color(1, 0.9, 0.5))
+			get_viewport_rect().size.y * 0.6), fx_text, Color(1, 0.9, 0.5))
 
 func _fail(msg: String) -> void:
 	step_done = true
@@ -332,6 +353,17 @@ func _input(event: InputEvent) -> void:
 		_pointer_travel += event.relative.length()
 		_pointer_pos = event.position
 
+	if type == -2:
+		# CHORD: two DIFFERENT number keys inside a short window.
+		if is_num and event.pressed:
+			if _chord_first_cell >= 0 and cell != _chord_first_cell \
+					and t - _chord_first_t <= 0.28:
+				_chord_first_cell = -1
+				_success()
+			else:
+				_chord_first_cell = cell
+				_chord_first_t = t
+		return
 	if type < 0:
 		if (is_num and event.pressed) or (event is InputEventMouseButton and event.pressed):
 			_success()

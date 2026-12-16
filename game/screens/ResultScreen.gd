@@ -205,6 +205,14 @@ func _build() -> void:
 		int(_result.get("early", 0)), int(_result.get("late", 0))],
 		Vector2(48, jy + 48), 20, Color(0.68, 0.78, 0.95)))
 
+	# v4.0.1 CHORD style stats (kept separate from the Phigros judgment).
+	var cg := int(_result.get("chord_groups", 0))
+	var mc2 := int(_result.get("max_chord", 0))
+	var mcc := int(_result.get("max_chord_chain", 0))
+	if cg > 0:
+		rows.append(_card_row(card, "CHORD  %d groups   MAX x%d   CHAIN %d" % [cg, mc2, mcc],
+				Vector2(48, jy + 84), 20, Color(1.0, 0.86, 0.48)))
+
 	# Stagger slide-in for card contents.
 	for i in range(rows.size()):
 		var l: Control = rows[i]

@@ -141,6 +141,16 @@ func _ready() -> void:
 	await get_tree().create_timer(0.2).timeout
 	_check(tut.step == 4, "A11 no false LOST after success")
 	await get_tree().create_timer(1.4).timeout
+	_check(tut.step == 5, "A11b chord step entered")
+	if await _until_in_window(tut):
+		_key(KEY_3, true)
+		_key(KEY_6, true)
+		await get_tree().process_frame
+		_key(KEY_3, false)
+		_key(KEY_6, false)
+	await get_tree().create_timer(0.15).timeout
+	_check(tut.step_done and not tut._failed, "A11c chord via two keys")
+	await get_tree().create_timer(1.4).timeout
 	_check(fin_a[0] == 1, "A12 tutorial finished emitted once")
 	tut.queue_free()
 	await get_tree().process_frame
@@ -191,6 +201,17 @@ func _ready() -> void:
 	_mouse(Vector2(640, 700), false)
 	await get_tree().create_timer(0.2).timeout
 	_check(t2.step == 4, "B9 no false LOST after mouse hold success")
+	await get_tree().create_timer(1.4).timeout
+	_check(t2.step == 5, "B9b chord step entered (mouse run)")
+	# CHORD is keyboard-only by design; drive two keys here.
+	if await _until_in_window(t2):
+		_key(KEY_2, true)
+		_key(KEY_7, true)
+		await get_tree().process_frame
+		_key(KEY_2, false)
+		_key(KEY_7, false)
+	await get_tree().create_timer(0.15).timeout
+	_check(t2.step_done and not t2._failed, "B9c chord via two keys")
 	await get_tree().create_timer(1.4).timeout
 	_check(fin_b[0] == 1, "B10 tutorial finished emitted once")
 	t2.queue_free()

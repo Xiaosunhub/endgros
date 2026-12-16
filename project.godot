@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Endgros"
-config/version="4.0.0"
+config/version="4.0.1"
 config/description="A high-intensity 10-key rhythm game with moving judgment lines."
 run/main_scene="res://game/scenes/Main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
