@@ -26,6 +26,7 @@ var _nts: PackedFloat64Array = PackedFloat64Array()
 var _nds: PackedFloat32Array = PackedFloat32Array()
 var _ntypes: PackedInt32Array = PackedInt32Array()
 var _nlanes: PackedInt32Array = PackedInt32Array()
+var _nxs: PackedFloat32Array = PackedFloat32Array()  ## chart-authored FIXED design x
 var _nlines: PackedInt32Array = PackedInt32Array()
 var _nsizes: PackedFloat32Array = PackedFloat32Array()
 var _nbamps: PackedFloat32Array = PackedFloat32Array()
@@ -49,6 +50,7 @@ func setup(p_chart: EndChart, p_tracks: Array[LineTrack], p_textures: Dictionary
 	_nds.resize(n)
 	_ntypes.resize(n)
 	_nlanes.resize(n)
+	_nxs.resize(n)
 	_nlines.resize(n)
 	_nsizes.resize(n)
 	_nbamps.resize(n)
@@ -60,6 +62,9 @@ func setup(p_chart: EndChart, p_tracks: Array[LineTrack], p_textures: Dictionary
 		_nds[i] = float(nd.get("d", 0.0))
 		_ntypes[i] = int(nd.get("type", EndChart.TAP))
 		_nlanes[i] = int(nd.get("lane", 0))
+		# Fixed authored x. Older charts without x fall back to lane centre so
+		# they keep looking identical; new charts use exactly the stored x.
+		_nxs[i] = float(nd.get("x", LineTrack.x_of_cell(_nlanes[i])))
 		_nlines[i] = int(nd.get("line", 0))
 		_nsizes[i] = float(nd.get("size", 170.0))
 		_nbamps[i] = float(nd.get("bounce", 0.0))
@@ -156,7 +161,7 @@ func _draw() -> void:
 				var tail_rem := _nts[i] + _nds[i] - now
 				if tail_rem > 0.0:
 					var hst := _sample_cached(_nlines[i], now)
-					var hoff := LineTrack.lane_offset_for(_nlanes[i], hst)
+					var hoff := LineTrack.x_to_offset(_nxs[i])
 					var hpos := hst.pos + hst.direction * hoff
 					var tpos := hpos + hst.normal \
 							* clampf(tail_rem / approach, 0.0, 1.2) * TRAVEL * note_speed
@@ -177,7 +182,9 @@ func _draw() -> void:
 		var st := _sample_cached(_nlines[i], now)
 		var p := clampf(1.0 - remain / approach, 0.0, 1.0)
 		var alpha := clampf(p * 4.0, 0.0, 1.0) * st.alpha
-		var lane_off := LineTrack.lane_offset_for(lane, st)
+		# Trackless: horizontal position comes from the chart's frozen x, not
+		# from a lane index re-derived from the line's visible span each frame.
+		var lane_off := LineTrack.x_to_offset(_nxs[i])
 		var head_pos := st.pos + st.direction * lane_off + st.normal * remain / approach * TRAVEL * note_speed
 		# Bouncy notes: huge hops along the travel axis while falling; the
 		# bounce decays spatially so the block lands EXACTLY on the line.

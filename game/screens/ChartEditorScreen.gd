@@ -21,12 +21,27 @@ const LANE_COUNT := 10
 const NOTE_X0 := 400.0
 const NOTE_DX := 86.6667
 
+## Local x<->cell helpers (self-contained so the standalone builder needs no
+## LineTrack class). Mirrors LineTrack so exported charts match gameplay.
+func _cell_of_x(x: float) -> int:
+	return clampi(int(round((x - NOTE_X0) / NOTE_DX)), 0, LANE_COUNT - 1)
+
+func _x_of_cell(cell: int) -> float:
+	return NOTE_X0 + float(clampi(cell, 0, LANE_COUNT - 1)) * NOTE_DX
+
 var songs: Array[Dictionary] = []
 var song_idx := -1
 var audio_player: AudioStreamPlayer
 var audio_len_ms := 0.0
 var playing := false
 var now_ms := 0.0
+
+## Imported-audio mode: build a brand-new song from a local audio file instead
+## of only re-charting installed packs. `import_bytes` is packed on export.
+var imported_audio_path := ""      # user:// path the decoder plays from
+var imported_audio_bytes := PackedByteArray()
+var imported_audio_ext := "ogg"
+var import_file_dialog: FileDialog
 
 var bpm := 120.0
 var snap_div := 4
@@ -98,7 +113,22 @@ func _build_ui() -> void:
 	song_label.position = Vector2(rail_x + 86, y + 4)
 	song_label.add_theme_font_size_override("font_size", 15)
 	add_child(song_label)
-	y += 40
+	y += 34
+	# Import a local audio file to create a NEW song (not just re-chart packs).
+	var imp := Button.new()
+	imp.text = "IMPORT AUDIO  (new song)"
+	imp.position = Vector2(rail_x, y)
+	imp.size = Vector2(240, 30)
+	imp.pressed.connect(_on_import_audio)
+	add_child(imp)
+	import_file_dialog = FileDialog.new()
+	import_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	import_file_dialog.access = FileDialog.ACCESS_FILESYSTEM
+	import_file_dialog.filters = ["*.mp3;MP3", "*.ogg;OGG", "*.wav;WAV"]
+	import_file_dialog.use_native_dialog = true
+	import_file_dialog.file_selected.connect(_on_audio_file_selected)
+	add_child(import_file_dialog)
+	y += 42
 
 	song_id_edit = _meta_row("Song ID", rail_x, y, "my_song"); y += 34
 	title_edit = _meta_row("Title", rail_x, y, "My Song"); y += 34
@@ -205,6 +235,50 @@ func _add_label(pos: Vector2, text: String, size: int) -> void:
 	l.add_theme_color_override("font_color", Color(0.75, 0.82, 0.95))
 	add_child(l)
 
+func _on_import_audio() -> void:
+	import_file_dialog.popup_centered(Vector2(720, 480))
+
+func _on_audio_file_selected(path: String) -> void:
+	var f: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		status_label.text = "cannot read audio: " + path
+		return
+	var nbytes: int = f.get_length()
+	var bytes: PackedByteArray = f.get_buffer(nbytes)
+	f.close()
+	if bytes.is_empty():
+		status_label.text = "audio file is empty"
+		return
+	imported_audio_ext = path.get_extension().to_lower()
+	if imported_audio_ext != "mp3" and imported_audio_ext != "ogg" and imported_audio_ext != "wav":
+		status_label.text = "unsupported audio type: ." + imported_audio_ext
+		return
+	imported_audio_bytes = bytes
+	imported_audio_path = "user://_editor_imported_audio." + imported_audio_ext
+	var tmp := FileAccess.open(imported_audio_path, FileAccess.WRITE)
+	if tmp == null:
+		status_label.text = "cannot stage imported audio"
+		return
+	tmp.store_buffer(bytes)
+	tmp.close()
+	var stream := ChartLoader.load_audio(imported_audio_path)
+	if stream == null:
+		status_label.text = "audio decode failed (.%s)" % imported_audio_ext
+		return
+	audio_player.stop()
+	playing = false
+	audio_player.stream = stream
+	audio_len_ms = stream.get_length() * 1000.0
+	now_ms = 0.0
+	# Seed metadata from the filename so a fresh song is one click from export.
+	var base := path.get_file().get_basename()
+	title_edit.text = base
+	artist_edit.text = "Imported"
+	song_id_edit.text = "custom_" + _sanitize_id(base)
+	status_label.text = "imported %s (%.1f s)\nplace notes, then EXPORT" % [
+			path.get_file(), audio_len_ms / 1000.0]
+	_refresh_labels()
+
 func _select_song(step: int) -> void:
 	if songs.is_empty():
 		return
@@ -301,23 +375,36 @@ func _snap_ms(t_ms: float) -> float:
 
 func _field_rect() -> Rect2:
 	var vp := get_viewport_rect().size
-	var lane_w := clampf((vp.x - 380.0) / float(LANE_COUNT), 48.0, 110.0)
-	var w := lane_w * LANE_COUNT
+	var w := clampf(vp.x - 380.0, 420.0, 900.0)
 	var left := vp.x - w - 16.0
 	return Rect2(left, 0.0, w, vp.y)
 
 func _time_from_y(my: float) -> float:
 	return now_ms + (y_line - my) / PX_PER_MS
 
-func _lane_from_x(mx: float) -> int:
+## Screen x -> FREE design-space chart x (trackless: no lane snapping).
+## The field spans the same design x range the 10 touched cells cover.
+func _design_x_from_mx(mx: float) -> float:
 	var fr := _field_rect()
-	return clampi(int((mx - fr.position.x) / fr.size.x * LANE_COUNT), 0, LANE_COUNT - 1)
+	var t := (mx - fr.position.x) / maxf(fr.size.x, 1.0)
+	var x0 := NOTE_X0 - NOTE_DX * 0.5
+	var x1 := NOTE_X0 + NOTE_DX * (float(LANE_COUNT) - 0.5)
+	return clampf(roundf((x0 + t * (x1 - x0)) * 10.0) / 10.0, x0, x1)
+
+func _mx_from_design_x(x: float) -> float:
+	var fr := _field_rect()
+	var x0 := NOTE_X0 - NOTE_DX * 0.5
+	var x1 := NOTE_X0 + NOTE_DX * (float(LANE_COUNT) - 0.5)
+	return fr.position.x + (x - x0) / maxf(x1 - x0, 0.001) * fr.size.x
+
+func _lane_from_x(mx: float) -> int:
+	return _cell_of_x(_design_x_from_mx(mx))
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		var mb := event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_LEFT:
-			_place_note(_snap_ms(_time_from_y(mb.position.y)), _lane_from_x(mb.position.x))
+			_place_note(_snap_ms(_time_from_y(mb.position.y)), _design_x_from_mx(mb.position.x))
 		elif mb.button_index == MOUSE_BUTTON_RIGHT:
 			_delete_note(mb.position)
 	elif event is InputEventMouseMotion:
@@ -350,9 +437,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _note_y(t_ms: float) -> float:
 	return y_line - (t_ms - now_ms) * PX_PER_MS
 
-func _place_note(t_ms: float, lane: int) -> void:
+func _place_note(t_ms: float, design_x: float) -> void:
+	# Trackless: store the exact authored x; `lane` is only a hint (which key
+	# touches it) and is derived from x, never the other way round.
+	var lane := _cell_of_x(design_x)
 	var n := {"t": roundf(t_ms), "lane": lane, "type": note_type,
-			"x": NOTE_X0 + lane * NOTE_DX, "y": 700.0, "line": 0, "size": 170}
+			"x": design_x, "y": 700.0, "line": 0, "size": 170}
 	if note_type == 1:
 		n["d"] = roundf(hold_beats * _beat_ms())
 	var arr: Array = diff_notes[current_diff]
@@ -361,20 +451,21 @@ func _place_note(t_ms: float, lane: int) -> void:
 	undo_stack.append({"diff": current_diff, "action": "add", "note": n})
 
 func _delete_note(pos: Vector2) -> void:
-	var lane := _lane_from_x(pos.x)
+	var dx := _design_x_from_mx(pos.x)
 	var t_at := _time_from_y(pos.y)
 	var arr: Array = diff_notes[current_diff]
 	var best: Dictionary = {}
-	var best_d := 26.0 / PX_PER_MS
+	var best_d := INF
 	for n in arr:
-		if int(n.get("lane", 0)) != lane:
-			continue
 		var t_mid := float(n.get("t", 0.0))
 		if int(n.get("type", 0)) == 1:
 			t_mid += float(n.get("d", 0.0)) * 0.5
-		var d := absf(t_mid - t_at)
-		if d < best_d:
-			best_d = d
+		var dt := absf(t_mid - t_at)
+		var ddt := absf(float(n.get("x", NOTE_X0)) - dx)
+		# time error dominates; x within one cell (~NOTE_DX) is a match
+		var score := dt + ddt * PX_PER_MS
+		if ddt <= NOTE_DX and score < best_d:
+			best_d = score
 			best = n
 	if not best.is_empty():
 		arr.erase(best)
@@ -398,16 +489,21 @@ func _draw() -> void:
 	field_w = fr.size.x
 	y_line = vp.y - 150.0
 	view_h = vp.y
-	var lane_w := fr.size.x / float(LANE_COUNT)
-
-	# lanes + keyboard labels (1..0)
+	# TRACKLESS: no vertical lane strips. Only faint touch-cell ticks along the
+	# judgment line and the ten key labels at the bottom (which key touches a
+	# note is decided by its fixed x, not by a fixed falling track).
 	var font := get_theme_default_font()
+	var x0 := NOTE_X0 - NOTE_DX * 0.5
+	var x1 := NOTE_X0 + NOTE_DX * (float(LANE_COUNT) - 0.5)
 	for i in range(LANE_COUNT):
-		var col := Color(1, 1, 1, 0.06) if i % 2 == 0 else Color(1, 1, 1, 0.02)
-		draw_rect(Rect2(fr.position.x + i * lane_w, 0, lane_w, vp.y), col)
-		draw_string(font, Vector2(fr.position.x + i * lane_w + lane_w * 0.5 - 5.0, vp.y - 8.0),
-				str((i + 1) % LANE_COUNT), HORIZONTAL_ALIGNMENT_LEFT, -1, 14,
-				Color(0.65, 0.85, 1.0, 0.55))
+		var cx := _mx_from_design_x(NOTE_X0 + i * NOTE_DX)
+		draw_string(font, Vector2(cx - 5.0, vp.y - 8.0), str((i + 1) % LANE_COUNT),
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.65, 0.85, 1.0, 0.55))
+	# subtle touch-cell separators on the judgment line only
+	for k in range(LANE_COUNT + 1):
+		var sx := _mx_from_design_x(x0 + float(k) * NOTE_DX)
+		draw_line(Vector2(sx, y_line - 7), Vector2(sx, y_line + 7),
+				Color(0.62, 0.9, 1.0, 0.20), 1.5)
 	# beat grid lines
 	var g := _grid_ms()
 	var strong := _beat_ms()
@@ -435,10 +531,10 @@ func _draw() -> void:
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 14, TYPE_COLORS[note_type])
 
 func _draw_note(n: Dictionary, fr: Rect2) -> void:
-	var lane := int(n.get("lane", 0))
-	var lane_w := fr.size.x / float(LANE_COUNT)
-	var x := fr.position.x + lane * lane_w + 6.0
-	var w := lane_w - 12.0
+	var design_x := float(n.get("x", _x_of_cell(int(n.get("lane", 0)))))
+	var cx := _mx_from_design_x(design_x)
+	var w := clampf(NOTE_DX / (NOTE_DX * float(LANE_COUNT)) * fr.size.x - 10.0, 24.0, 120.0)
+	var x := cx - w * 0.5
 	var col: Color = TYPE_COLORS.get(int(n.get("type", 0)), Color.WHITE)
 	var y_head := _note_y(float(n.get("t", 0.0)))
 	if y_head < -40.0 or y_head > view_h + 40.0:
@@ -478,30 +574,38 @@ func _on_export() -> void:
 	if song_id == "":
 		status_label.text = "song id cannot be empty"
 		return
-	if songs.is_empty() or song_idx < 0:
-		status_label.text = "no audio source selected"
-		return
-	var src_path := String(songs[song_idx].get("path", ""))
-	var rd := ZIPReader.new()
-	if rd.open(src_path) != OK:
-		status_label.text = "cannot reopen source pack"
-		return
-	var src_files := rd.get_files()
-	var src_manifest := _pack_manifest(songs[song_idx])
-	var audio_rel := String(src_manifest.get("audio", "audio.ogg"))
-	var art: Dictionary = src_manifest.get("art", {})
-	if art.is_empty():
-		art = {"tap": "art/tap.png", "hold": "art/hold.png", "hold_body": "art/hold_body.png",
-				"flick": "art/flick.png", "drag": "art/drag.png", "line_note": "art/line_note.png",
-				"judgment_line": "art/judgment_line.png", "hit": "art/hit.png"}
-
 	var files := {}
-	files[audio_rel] = rd.read_file(audio_rel)
-	for slot in art.keys():
-		var rel := String(art[slot])
-		if src_files.has(rel):
-			files[rel] = rd.read_file(rel)
-	rd.close()
+	var audio_rel := ""
+	var art: Dictionary = {}
+
+	if not imported_audio_bytes.is_empty():
+		# Brand-new song from an imported local file.
+		audio_rel = "audio." + imported_audio_ext
+		files[audio_rel] = imported_audio_bytes
+		art = _default_art_map()
+		_borrow_art(files, art)
+	else:
+		if songs.is_empty() or song_idx < 0:
+			status_label.text = "no audio source — IMPORT AUDIO first"
+			return
+		var src_path := String(songs[song_idx].get("path", ""))
+		var rd := ZIPReader.new()
+		if rd.open(src_path) != OK:
+			status_label.text = "cannot reopen source pack"
+			return
+		var src_files := rd.get_files()
+		var src_manifest := _pack_manifest(songs[song_idx])
+		audio_rel = String(src_manifest.get("audio", "audio.ogg"))
+		art = src_manifest.get("art", {})
+		if art.is_empty():
+			art = _default_art_map()
+		files[audio_rel] = rd.read_file(audio_rel)
+		for slot in art.keys():
+			var rel := String(art[slot])
+			if src_files.has(rel):
+				files[rel] = rd.read_file(rel)
+		rd.close()
+		_borrow_art(files, art)
 
 	var diffs := []
 	for d in DIFFS:
@@ -569,6 +673,37 @@ func _on_export() -> void:
 		SongLibrary.rescan()
 	else:
 		status_label.text = "export verify FAILED: " + String(check.get("error", "?"))
+
+func _default_art_map() -> Dictionary:
+	return {"tap": "art/tap.png", "hold": "art/hold.png", "hold_body": "art/hold_body.png",
+			"flick": "art/flick.png", "drag": "art/drag.png", "line_note": "art/line_note.png",
+			"judgment_line": "art/judgment_line.png", "hit": "art/hit.png"}
+
+## Fill any art slot missing from `files` by borrowing from an installed pack,
+## so an imported song still renders with the standard note artwork.
+func _borrow_art(files: Dictionary, art: Dictionary) -> void:
+	var missing: Array[String] = []
+	for slot in art.keys():
+		var rel := String(art[slot])
+		if not files.has(rel):
+			missing.append(rel)
+	if missing.is_empty():
+		return
+	for song in songs:
+		var rd := ZIPReader.new()
+		if rd.open(String(song.get("path", ""))) != OK:
+			continue
+		var have := rd.get_files()
+		for rel in missing:
+			if not files.has(rel) and have.has(rel):
+				files[rel] = rd.read_file(rel)
+		rd.close()
+		var still_missing := false
+		for rel in missing:
+			if not files.has(rel):
+				still_missing = true
+		if not still_missing:
+			break
 
 func _sanitize_id(s: String) -> String:
 	var out := ""

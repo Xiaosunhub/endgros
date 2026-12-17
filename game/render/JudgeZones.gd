@@ -34,7 +34,8 @@ func _draw() -> void:
 		if st.alpha <= 0.01:
 			continue
 		for lane in range(LineTrack.LANE_COUNT):
-			var off := LineTrack.lane_offset_for(lane, st)
+			# Trackless: landing rings sit at the fixed chart-x cell centres.
+			var off := LineTrack.x_to_offset(LineTrack.x_of_cell(lane))
 			var c := st.pos + st.direction * off
 			var hot := pulse_amt if (pulse_amt > 0.0 and tr.line_id == _pulse_line and lane == _pulse_lane) else 0.0
 			_draw_zone(c, spin + float(lane) * 0.35, st.alpha, hot)

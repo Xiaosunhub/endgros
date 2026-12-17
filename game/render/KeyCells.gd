@@ -32,23 +32,20 @@ func clear_all() -> void:
 	pressed.clear()
 	queue_redraw()
 
-## Span (in direction-units from the line origin) that the notes actually
-## occupy: same math as LineTrack.lane_offset_for, but returning the full
-## centered region covered by lanes 0..3.
-static func note_span(st: LineTrack.State) -> Dictionary:
-	# Delegate to LineTrack so the ten key cells and the note lanes share the
-	# exact same span; lane L sits at the center of cell L.
-	return LineTrack.visible_span(st)
+## Trackless: cells are laid out at FIXED design-space x positions (the same
+## x the chart stores). They ride the line's pose but never depend on its
+## visible span, so they stay glued to a note whose x is fixed by the chart.
+static func note_span(_st: LineTrack.State) -> Dictionary:
+	var start := LineTrack.x_to_offset(LineTrack.NOTE_X0 - LineTrack.NOTE_DX * 0.5)
+	var end := LineTrack.x_to_offset(
+			LineTrack.NOTE_X0 + LineTrack.NOTE_DX * (float(CELL_COUNT) - 0.5))
+	return {"start": start, "end": end}
 
 ## Which cell does a point (world space) project onto, along the main line?
 func cell_for_point(world_pos: Vector2, st: LineTrack.State) -> int:
-	var span := note_span(st)
 	var s := (world_pos - st.pos).dot(st.direction)
-	var cell_w := (float(span["end"]) - float(span["start"])) / float(CELL_COUNT)
-	if cell_w <= 0.0:
-		return -1
-	var idx := int(floor((s - float(span["start"])) / cell_w))
-	return clampi(idx, 0, CELL_COUNT - 1)
+	var x := LineTrack.offset_to_x(s)
+	return LineTrack.cell_of_x(x)
 
 func _draw() -> void:
 	var _pu0 := Time.get_ticks_usec()

@@ -16,6 +16,33 @@ const DESIGN_HEIGHT := 900.0
 const BASE_LANE_SPACING := 420.0
 const LANE_COUNT := 10  ## keys 1..0; notes spread evenly across all ten cells
 
+## ---- Trackless coordinate model (user: Endgros is a TRACKLESS falling game) ----
+## A note's horizontal position is decided ONLY by its chart-authored `x`
+## field and is frozen the moment the chart is saved. It is NEVER re-derived
+## from the judgment line's live visible span, so rotating/resizing the line
+## can no longer drift a note sideways. The ten keyboard cells share this
+## exact x range, so a key "touches" a note whose x falls inside its cell.
+const NOTE_X0 := 400.0          ## design-space x of cell 0 centre
+const NOTE_DX := 86.6667        ## design-space width of one cell (10 cells)
+const NOTE_X_CENTER := 790.0    ## NOTE_X0 + 4.5*NOTE_DX (middle of the 10 cells)
+
+## Design-space x -> world offset along the line direction. Depends only on
+## the (frozen) chart x and viewport width, NOT on the line's pose at time t.
+static func x_to_offset(x: float) -> float:
+	return (x - NOTE_X_CENTER) * (viewport_size.x / DESIGN_WIDTH)
+
+## Inverse of x_to_offset: world offset along the line -> design-space x.
+static func offset_to_x(off: float) -> float:
+	return NOTE_X_CENTER + off / maxf(viewport_size.x / DESIGN_WIDTH, 0.0001)
+
+## Which keyboard cell (0..9) a charted design-space x belongs to.
+static func cell_of_x(x: float) -> int:
+	return clampi(int(round((x - NOTE_X0) / NOTE_DX)), 0, LANE_COUNT - 1)
+
+## Design-space x at the centre of keyboard cell k.
+static func x_of_cell(cell: int) -> float:
+	return NOTE_X0 + float(clampi(cell, 0, LANE_COUNT - 1)) * NOTE_DX
+
 var events: Array[Dictionary] = []
 var start_time: float = -INF
 var end_time: float = INF

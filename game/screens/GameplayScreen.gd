@@ -74,6 +74,7 @@ var _chord_fx_pending := false     # emit one FX burst after the bucket closes
 var _nts: PackedFloat64Array = PackedFloat64Array()
 var _ntypes: PackedInt32Array = PackedInt32Array()
 var _nlanes: PackedInt32Array = PackedInt32Array()
+var _nxs: PackedFloat32Array = PackedFloat32Array()  ## chart-authored FIXED design x
 var _nlines: PackedInt32Array = PackedInt32Array()
 var _miss_cursor := 0
 var _drag_cursor := 0
@@ -113,12 +114,14 @@ func setup(pack: Dictionary, diff: String, preloaded: Dictionary = {}) -> void:
 	_nts.resize(ncount)
 	_ntypes.resize(ncount)
 	_nlanes.resize(ncount)
+	_nxs.resize(ncount)
 	_nlines.resize(ncount)
 	for i in range(ncount):
 		var nd: Dictionary = chart.notes[i]
 		_nts[i] = float(nd.get("t", 0.0))
 		_ntypes[i] = int(nd.get("type", EndChart.TAP))
 		_nlanes[i] = int(nd.get("lane", 0))
+		_nxs[i] = float(nd.get("x", LineTrack.x_of_cell(_nlanes[i])))
 		_nlines[i] = int(nd.get("line", 0))
 	_miss_cursor = 0
 	_drag_cursor = 0
@@ -626,8 +629,8 @@ func _try_key_flick(cell: int) -> bool:
 	var best_dt := INF
 	while i < nn and _nts[i] <= t_max:
 		if states[i] == 0 and _ntypes[i] == EndChart.FLICK:
-			var note_cell := key_cells.cell_for_point(
-					_note_pos_at(_nlines[i], _nlanes[i]), _track_for(0).sample(song_time))
+			# Trackless: the cell is decided by the chart's frozen x only.
+			var note_cell := LineTrack.cell_of_x(_nxs[i])
 			if note_cell == from_cell or note_cell == cell:
 				var dt := absf(song_time - _nts[i])
 				if dt < best_dt:
@@ -649,7 +652,6 @@ func _try_hit_cell(cell: int) -> void:
 	# own type's judgement window (drag +/-100, hold +/-180, tap +/-220).
 	if chart == null or tracks.is_empty():
 		return
-	var st0 := _track_for(0).sample(song_time)
 	var cands: Array[int] = []
 	var nag := -1
 	var nag_abs := INF
@@ -657,9 +659,10 @@ func _try_hit_cell(cell: int) -> void:
 	var t_max := song_time + 220.0
 	var nn := _nts.size()
 	while i < nn and _nts[i] <= t_max:
+		# Trackless touch test: a key touches a note when the note's FIXED
+		# chart x falls inside that key's cell. No line-pose projection.
 		if states[i] == 0 and absf(song_time - _nts[i]) <= _hit_window(_ntypes[i]) \
-				and key_cells.cell_for_point(
-				_note_pos_at(_nlines[i], _nlanes[i]), st0) == cell:
+				and LineTrack.cell_of_x(_nxs[i]) == cell:
 			if _ntypes[i] != EndChart.FLICK:
 				cands.append(i)
 			elif absf(song_time - _nts[i]) < nag_abs:
@@ -672,7 +675,7 @@ func _try_hit_cell(cell: int) -> void:
 		return
 	if nag >= 0 and not _flick_nagged.has(nag):
 		_flick_nagged[nag] = true
-		effects.spawn_text(_note_pos_at(_nlines[nag], _nlanes[nag]) + Vector2(0, -42),
+		effects.spawn_text(_note_pos_at(_nlines[nag], _nxs[nag]) + Vector2(0, -42),
 				"SWIPE!", Color(1.0, 0.72, 0.9))
 
 func _track_for(id: int) -> LineTrack:
@@ -682,13 +685,15 @@ func _track_for(id: int) -> LineTrack:
 	return tracks[0] if not tracks.is_empty() else LineTrack.new()
 
 func _note_pos(n: Dictionary) -> Vector2:
-	# Sample at the current time so mouse/touch checks match what is on screen
-	# (notes ride the line, so position depends on now, not just note time).
-	return _note_pos_at(int(n.get("line", 0)), int(n.get("lane", 0)))
+	# Sample the line pose at the current time; the note's horizontal offset
+	# is its frozen chart x (never re-derived from the line's visible span).
+	var line_id := int(n.get("line", 0))
+	var x := float(n.get("x", LineTrack.x_of_cell(int(n.get("lane", 0)))))
+	return _note_pos_at(line_id, x)
 
-func _note_pos_at(line_id: int, lane: int) -> Vector2:
+func _note_pos_at(line_id: int, x: float) -> Vector2:
 	var st := _track_for(line_id).sample(song_time)
-	return st.pos + st.direction * LineTrack.lane_offset_for(lane, st)
+	return st.pos + st.direction * LineTrack.x_to_offset(x)
 
 func _try_hit(lane: int, pos: Vector2) -> void:
 	# Legacy DFJK lane keys. Pointer taps do NOT trigger flicks (they need
@@ -701,9 +706,9 @@ func _try_hit(lane: int, pos: Vector2) -> void:
 		if states[i] == 0 and _ntypes[i] != EndChart.FLICK \
 				and absf(song_time - _nts[i]) <= _hit_window(_ntypes[i]):
 			if lane >= 0:
-				if _nlanes[i] == lane:
+				if LineTrack.cell_of_x(_nxs[i]) == lane:
 					cands.append(i)
-			elif pos.distance_to(_note_pos_at(_nlines[i], _nlanes[i])) <= 130.0:
+			elif pos.distance_to(_note_pos_at(_nlines[i], _nxs[i])) <= 130.0:
 				cands.append(i)
 		i += 1
 	var best := _pick_earliest(cands)
@@ -724,7 +729,7 @@ func _pointer_press(pos: Vector2) -> void:
 	while i < nn and _nts[i] <= t_max:
 		if states[i] == 0:
 			var dt := absf(song_time - _nts[i])
-			var dist := pos.distance_to(_note_pos_at(_nlines[i], _nlanes[i]))
+			var dist := pos.distance_to(_note_pos_at(_nlines[i], _nxs[i]))
 			if dist <= 130.0 and _ntypes[i] != EndChart.FLICK \
 					and dt <= _hit_window(_ntypes[i]):
 				cands.append(i)
@@ -741,7 +746,7 @@ func _pointer_press(pos: Vector2) -> void:
 		return
 	if nag >= 0 and not _flick_nagged.has(nag):
 		_flick_nagged[nag] = true
-		effects.spawn_text(_note_pos_at(_nlines[nag], _nlanes[nag]) + Vector2(0, -42),
+		effects.spawn_text(_note_pos_at(_nlines[nag], _nxs[nag]) + Vector2(0, -42),
 				"SWIPE!", Color(1.0, 0.72, 0.9))
 
 func _pointer_try_flick() -> void:
@@ -755,7 +760,7 @@ func _pointer_try_flick() -> void:
 	var nn := _nts.size()
 	while i < nn and _nts[i] <= t_max:
 		if states[i] == 0 and _ntypes[i] == EndChart.FLICK \
-				and pointer_pos.distance_to(_note_pos_at(_nlines[i], _nlanes[i])) <= 150.0:
+				and pointer_pos.distance_to(_note_pos_at(_nlines[i], _nxs[i])) <= 150.0:
 			cands.append(i)
 		i += 1
 	var best := _pick_earliest(cands)
@@ -780,7 +785,7 @@ func _pending_drags() -> Array[int]:
 func _pointer_catch_drag() -> void:
 	# Drag = "catch it": pointer presence near the note is enough, no click.
 	for i in _pending_drags():
-		if pointer_pos.distance_to(_note_pos_at(_nlines[i], _nlanes[i])) <= 130.0:
+		if pointer_pos.distance_to(_note_pos_at(_nlines[i], _nxs[i])) <= 130.0:
 			_apply_hit(i, -2)
 
 func _keyboard_catch_drags() -> void:
@@ -790,7 +795,7 @@ func _keyboard_catch_drags() -> void:
 	var st0 := _track_for(0).sample(song_time)
 	for i in _pending_drags():
 		if key_cells.pressed.has(key_cells.cell_for_point(
-				_note_pos_at(_nlines[i], _nlanes[i]), st0)):
+				_note_pos_at(_nlines[i], _nxs[i]), st0)):
 			_apply_hit(i, -2)
 
 func _update_holds() -> void:
@@ -966,7 +971,7 @@ func _miss_one(i: int) -> void:
 	notes_renderer.mark(i, 2)
 	judge.register(EndJudge.Grade.MISS)
 	judge.break_chord_chain()
-	effects.spawn_text(_note_pos_at(_nlines[i], _nlanes[i]) + Vector2(0, -30),
+	effects.spawn_text(_note_pos_at(_nlines[i], _nxs[i]) + Vector2(0, -30),
 			"MISS", Color(1.0, 0.35, 0.45))
 
 func _process_chart_effects() -> void:
