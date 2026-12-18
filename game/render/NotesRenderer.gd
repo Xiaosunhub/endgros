@@ -18,7 +18,7 @@ var hit_times: Array[float] = []
 var shader_mat: ShaderMaterial
 var _sample_cache: Dictionary = {}
 ## Indices of chord notes (>=2 notes sharing line+time) -> green outer glow.
-var _chord_idx: Dictionary = {}
+var _chord_flags: PackedByteArray = PackedByteArray()  ## 1 = chord note (replaces Dictionary lookup in _draw)
 
 # --- Perf: notes are time-sorted, so draw only the visible window and keep
 # note fields in typed arrays (no per-frame Dictionary lookups). ---
@@ -38,6 +38,9 @@ var perf_draw_calls := 0
 # Baked white radial glow sprite — one quad per chord note replaces six big
 # translucent draw_circle calls (slow CPU path + heavy fill rate).
 var _glow_tex: ImageTexture
+## Cached note textures by type index (TAP/HOLD/FLICK/DRAG/LINE_NOTE) — avoids
+## a Dictionary.match + dictionary lookup per visible note each frame.
+var _tex_by_type: Array = []
 
 func setup(p_chart: EndChart, p_tracks: Array[LineTrack], p_textures: Dictionary) -> void:
 	chart = p_chart
@@ -71,6 +74,11 @@ func setup(p_chart: EndChart, p_tracks: Array[LineTrack], p_textures: Dictionary
 	_draw_start = 0
 	_last_now = -1.0e18
 	_glow_tex = _bake_glow()
+	_tex_by_type = [
+		textures.get("tap", null), textures.get("hold", null),
+		textures.get("flick", null), textures.get("drag", null),
+		textures.get("line_note", null),
+	]
 	_detect_chords()
 
 func _bake_glow() -> ImageTexture:
@@ -92,19 +100,22 @@ func _bake_glow() -> ImageTexture:
 		material = shader_mat
 
 func _detect_chords() -> void:
-	_chord_idx.clear()
-	var groups: Dictionary = {}
-	for i in range(chart.notes.size()):
-		var n: Dictionary = chart.notes[i]
-		var key := int(n.get("line", 0)) * 1000000007 + int(round(float(n.get("t", 0.0))))
-		if not groups.has(key):
-			groups[key] = [] as Array
-		(groups[key] as Array).append(i)
-	for key in groups.keys():
-		var arr: Array = groups[key]
-		if arr.size() >= 2:
-			for i in arr:
-				_chord_idx[int(i)] = true
+	# Notes are time-sorted, so notes within one chord time-bucket are
+	# contiguous. One linear sweep replaces the old Dictionary-of-arrays
+	# grouping (which cost 84-224ms and had int-overflow collision risk).
+	var n := _nts.size()
+	_chord_flags.resize(n)
+	_chord_flags.fill(0)
+	var i := 0
+	while i < n:
+		var j := i + 1
+		var line0 := _nlines[i]
+		while j < n and absf(_nts[j] - _nts[i]) <= 1.0 and _nlines[j] == line0:
+			j += 1
+		if j - i >= 2:
+			for k in range(i, j):
+				_chord_flags[k] = 1
+		i = j
 
 func set_time(t: float) -> void:
 	if t < _last_now - 0.5:
@@ -167,8 +178,8 @@ func _draw() -> void:
 							* clampf(tail_rem / approach, 0.0, 1.2) * TRAVEL * note_speed
 					_draw_hold_body(hpos, tpos, _nsizes[i], hst.alpha * 0.92,
 							states[i] == 3)
-			i += 1
-			continue
+				i += 1
+				continue
 		var hit_t := _nts[i]
 		var remain := hit_t - now
 		var note_d := _nds[i]
@@ -192,7 +203,6 @@ func _draw() -> void:
 		if bamp > 0.0 and remain > 0.0:
 			var boff := 105.0 * bamp * absf(sin(remain * 0.011))
 			head_pos += st.normal * boff
-		var tint := _tint_for(note_type, lane)
 		var size := _nsizes[i]
 
 		# Hold tail: Phigros-style semi-transparent strip as wide as the note.
@@ -204,7 +214,7 @@ func _draw() -> void:
 
 		# Chord notes (several falling together) get a green outer glow:
 		# one baked-gradient quad instead of six big translucent circles.
-		if _chord_idx.has(i) and _glow_tex != null:
+		if _chord_flags[i] == 1 and _glow_tex != null:
 			var gr := size * 1.75
 			draw_texture_rect(_glow_tex,
 					Rect2(head_pos.x - gr, head_pos.y - gr, gr * 2.0, gr * 2.0),
@@ -218,7 +228,9 @@ func _draw() -> void:
 		# HOLD is ONE plain bar: no head capsule (its texture was the tap
 		# image), the body strip below IS the whole note.
 		if note_type != EndChart.HOLD:
-			var tex := _texture_for(note_type, textures)
+			var tex: Texture2D = null
+			if note_type >= 0 and note_type < _tex_by_type.size():
+				tex = _tex_by_type[note_type]
 			if tex != null:
 				var s: Vector2 = tex.get_size()
 				var scale := size / maxf(s.x, 1.0)
@@ -229,7 +241,7 @@ func _draw() -> void:
 					anchor = Vector2(0.0, -(FLICK_BAR_CENTER - s.y * 0.5) * scale)
 				draw_texture_rect(tex, Rect2(-s.x * scale * 0.5 + anchor.x, -s.y * scale * 0.5 + anchor.y, s.x * scale, s.y * scale), false, Color(1, 1, 1, alpha))
 			else:
-				_draw_shape(note_type, size, tint, alpha, now)
+				_draw_shape(note_type, size, _tint_for(note_type, lane), alpha, now)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		i += 1
 	perf_draw_us += float(Time.get_ticks_usec() - t0)
@@ -261,16 +273,18 @@ func _draw_hold_body(head_pos: Vector2, tail_pos: Vector2, size: float,
 	else:
 		draw_line(head_pos, tail_pos, fallback, size * 0.88, true)
 
+const LANE_COLORS: Array[Color] = [
+	Color(0.35, 0.92, 1.0),
+	Color(0.65, 0.72, 1.0),
+	Color(1.0, 0.62, 0.88),
+	Color(1.0, 0.82, 0.45),
+]
+const LINE_COLOR := Color(1.0, 0.95, 0.35)
+
 func _tint_for(note_type: int, lane: int) -> Color:
-	var lane_colors := [
-		Color(0.35, 0.92, 1.0),
-		Color(0.65, 0.72, 1.0),
-		Color(1.0, 0.62, 0.88),
-		Color(1.0, 0.82, 0.45),
-	]
 	if note_type == EndChart.LINE_NOTE:
-		return Color(1.0, 0.95, 0.35)
-	return lane_colors[clampi(lane, 0, 3)]
+		return LINE_COLOR
+	return LANE_COLORS[clampi(lane, 0, 3)]
 
 func _texture_for(note_type: int, tex: Dictionary) -> Texture2D:
 	var key := "tap"
