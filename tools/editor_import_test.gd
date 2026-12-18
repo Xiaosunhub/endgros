@@ -66,6 +66,11 @@ func _ready() -> void:
 			rd.close()
 		var check := ChartLoader.describe_pack(out)
 		logf.store_line("pack_ok=%s" % str(check.get("ok", false)))
+		# v4.1.1: switching back to an installed pack must drop the imported
+		# bytes and notes, otherwise EXPORT packs the wrong audio.
+		ed._select_song(1)
+		logf.store_line("source_switch_cleared_import=%s" % str(ed.imported_audio_bytes.is_empty()))
+		logf.store_line("source_switch_cleared_notes=%s" % str(ed.diff_notes["IN"].is_empty()))
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(out))
 		logf.store_line("cleaned=true")
 	logf.close()

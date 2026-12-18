@@ -39,6 +39,7 @@ var now_ms := 0.0
 ## Imported-audio mode: build a brand-new song from a local audio file instead
 ## of only re-charting installed packs. `import_bytes` is packed on export.
 var imported_audio_path := ""      # user:// path the decoder plays from
+var imported_audio_name := ""      # display name in the audio-source label
 var imported_audio_bytes := PackedByteArray()
 var imported_audio_ext := "ogg"
 var import_file_dialog: FileDialog
@@ -235,6 +236,14 @@ func _add_label(pos: Vector2, text: String, size: int) -> void:
 	l.add_theme_color_override("font_color", Color(0.75, 0.82, 0.95))
 	add_child(l)
 
+## A chart is authored against one audio source. Switching audio resets the
+## note lanes/undo history so notes from a different song can't leak into it.
+func _reset_notes() -> void:
+	for d in DIFFS:
+		diff_notes[d] = []
+	undo_stack.clear()
+	_refresh_count()
+
 func _on_import_audio() -> void:
 	import_file_dialog.popup_centered(Vector2(720, 480))
 
@@ -249,22 +258,29 @@ func _on_audio_file_selected(path: String) -> void:
 	if bytes.is_empty():
 		status_label.text = "audio file is empty"
 		return
-	imported_audio_ext = path.get_extension().to_lower()
-	if imported_audio_ext != "mp3" and imported_audio_ext != "ogg" and imported_audio_ext != "wav":
-		status_label.text = "unsupported audio type: ." + imported_audio_ext
+	var ext := path.get_extension().to_lower()
+	if ext != "mp3" and ext != "ogg" and ext != "wav":
+		status_label.text = "unsupported audio type: ." + ext
 		return
-	imported_audio_bytes = bytes
-	imported_audio_path = "user://_editor_imported_audio." + imported_audio_ext
-	var tmp := FileAccess.open(imported_audio_path, FileAccess.WRITE)
+	var staged := "user://_editor_imported_audio." + ext
+	var tmp := FileAccess.open(staged, FileAccess.WRITE)
 	if tmp == null:
 		status_label.text = "cannot stage imported audio"
 		return
 	tmp.store_buffer(bytes)
 	tmp.close()
-	var stream := ChartLoader.load_audio(imported_audio_path)
+	var stream := ChartLoader.load_audio(staged)
 	if stream == null:
-		status_label.text = "audio decode failed (.%s)" % imported_audio_ext
+		status_label.text = "audio decode failed (.%s)" % ext
 		return
+	# Only commit the new source after it decodes; a failed import must not
+	# leave stale bytes that would be exported with a broken chart.
+	imported_audio_bytes = bytes
+	imported_audio_path = staged
+	imported_audio_ext = ext
+	imported_audio_name = path.get_file()
+	song_idx = -1
+	_reset_notes()
 	audio_player.stop()
 	playing = false
 	audio_player.stream = stream
@@ -282,6 +298,12 @@ func _on_audio_file_selected(path: String) -> void:
 func _select_song(step: int) -> void:
 	if songs.is_empty():
 		return
+	# Leaving imported-audio mode must clear its bytes, otherwise EXPORT would
+	# silently pack the old imported song under the newly selected metadata.
+	imported_audio_bytes = PackedByteArray()
+	imported_audio_path = ""
+	imported_audio_name = ""
+	_reset_notes()
 	song_idx = (song_idx + step + songs.size()) % songs.size() if song_idx >= 0 else 0
 	var s := songs[song_idx]
 	_load_audio_for(s)
@@ -550,9 +572,12 @@ func _draw_note(n: Dictionary, fr: Rect2) -> void:
 
 func _refresh_labels() -> void:
 	var song_label := find_child("SongLabel", true, false) as Label
-	if song_label != null and song_idx >= 0 and song_idx < songs.size():
-		var s := songs[song_idx]
-		song_label.text = "%d/%d  %s" % [song_idx + 1, songs.size(), String(s.get("title", "?"))]
+	if song_label != null:
+		if imported_audio_path != "":
+			song_label.text = "IMPORTED: " + imported_audio_name
+		elif song_idx >= 0 and song_idx < songs.size():
+			var s := songs[song_idx]
+			song_label.text = "%d/%d  %s" % [song_idx + 1, songs.size(), String(s.get("title", "?"))]
 	for i in range(type_buttons.size()):
 		type_buttons[i].modulate = Color(1.25, 1.25, 1.25) if i == note_type else Color(0.7, 0.7, 0.7)
 	for d in DIFFS:

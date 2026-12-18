@@ -80,6 +80,10 @@ func retract(grade: int, delta_ms: float = 0.0) -> void:
 			early_count = maxi(0, early_count - 1)
 		else:
 			late_count = maxi(0, late_count - 1)
+	# v4.1.1: a retracted hit was part of the combo streak. Drop it so a
+	# broken HOLD cannot leave an inflated combo behind before its MISS.
+	if grade == Grade.PERFECT or grade == Grade.GOOD:
+		combo = maxi(0, combo - 1)
 
 func break_chord_chain() -> void:
 	chord_chain = 0

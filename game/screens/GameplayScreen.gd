@@ -792,10 +792,11 @@ func _keyboard_catch_drags() -> void:
 	# A held key catches drag notes that arrive inside its cell.
 	if key_cells.pressed.is_empty():
 		return
-	var st0 := _track_for(0).sample(song_time)
+	# Trackless touch: use the note's frozen chart x directly. Projecting the
+	# world position back through the live line pose can misplace DRAG notes
+	# on rotating / hand-following lines.
 	for i in _pending_drags():
-		if key_cells.pressed.has(key_cells.cell_for_point(
-				_note_pos_at(_nlines[i], _nxs[i]), st0)):
+		if key_cells.pressed.has(LineTrack.cell_of_x(_nxs[i])):
 			_apply_hit(i, -2)
 
 func _update_holds() -> void:
@@ -830,6 +831,11 @@ func _update_holds() -> void:
 			# accuracy never drops on a broken hold.
 			judge.retract(int(h.get("grade", EndJudge.Grade.PERFECT)),
 					float(h.get("dt", 0.0)))
+			# v4.1.1: if the head hit created the combo peak and no later hit
+			# beat it, roll that phantom peak back before banking the MISS.
+			var head_combo := int(h.get("head_combo", judge.combo))
+			if judge.max_combo <= head_combo:
+				judge.max_combo = int(h.get("max_combo_before", 0))
 			judge.register(EndJudge.Grade.MISS)
 			judge.break_chord_chain()
 			effects.spawn_text(_note_pos(chart.notes[note]) + Vector2(0, -30),
@@ -863,7 +869,12 @@ func _apply_hit(best: int, bind_cell: int = -2) -> void:
 	states[best] = 1 if (grade == EndJudge.Grade.PERFECT
 			or grade == EndJudge.Grade.GOOD) else 2
 	notes_renderer.mark(best, states[best])
+	# v4.1.1: snapshot the combo state before banking this note. A broken
+	# HOLD retracts its head grade later and must not leave a phantom max combo.
+	var combo_before_head := judge.combo
+	var max_combo_before_head := judge.max_combo
 	judge.register(grade, dt2)
+	var head_combo := judge.combo
 	if grade == EndJudge.Grade.BAD:
 		judge.break_chord_chain()
 	if judge_zones != null:
@@ -876,7 +887,9 @@ func _apply_hit(best: int, bind_cell: int = -2) -> void:
 	if int(n2.get("type", 0)) == EndChart.HOLD and states[best] == 1:
 		active_holds.append({"note": best, "cell": bind_cell,
 				"tail": float(n2.get("t", 0.0)) + float(n2.get("d", 0.0)),
-				"grace_until": -1.0, "grade": grade, "dt": dt2})
+				"grace_until": -1.0, "grade": grade, "dt": dt2,
+				"max_combo_before": max_combo_before_head, "head_combo": head_combo,
+				"combo_before": combo_before_head})
 	if judge.combo > 0 and judge.combo % 50 == 0:
 		effects.spawn_combo(judge.combo)
 	# Judgement colours follow Phigros: Perfect gold, Good blue, Bad red.

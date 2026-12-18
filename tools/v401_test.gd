@@ -19,7 +19,7 @@ func _ready() -> void:
 	logf = FileAccess.open("res://tools/_shots/v401_result.txt", FileAccess.WRITE)
 	await get_tree().process_frame
 
-	check(GameConfig.VERSION == "4.0.1", "GameConfig.VERSION = 4.0.1")
+	check(GameConfig.VERSION == "4.1.1", "GameConfig.VERSION = 4.1.1")
 	check(GameConfig.CODENAME == "ECLIPSE", "major-version codename kept")
 
 	# --- Judge: hold double-judgment fix ---
@@ -32,6 +32,13 @@ func _ready() -> void:
 	check(j.counts[EndJudge.Grade.MISS] == 1, "broken hold counted as exactly one MISS")
 	check(j.judged == 1, "judged count is 1 (not 2)")
 	check(is_equal_approx(j.accuracy(), 0.0), "accuracy dropped to 0")
+
+	# v4.1.1: retracting a hit must also unwind the combo it contributed.
+	var r := EndJudge.new(3, 1.0)
+	r.register(EndJudge.Grade.PERFECT, 0.0)
+	r.register(EndJudge.Grade.PERFECT, 0.0)
+	r.retract(EndJudge.Grade.PERFECT, 0.0)
+	check(r.combo == 1, "retract removes one combo step")
 
 	# --- Judge: CHORD counting ---
 	var c := EndJudge.new(6, 1.0)
@@ -95,6 +102,7 @@ func _ready() -> void:
 				% [acc_head, acc_broken, g.judge.counts[EndJudge.Grade.MISS]])
 		check(acc_broken < acc_head, "broken HOLD lowers real accuracy")
 		check(g.judge.counts[EndJudge.Grade.MISS] == 1, "real broken HOLD: one MISS")
+		check(g.judge.max_combo == 0, "broken HOLD leaves no phantom max combo")
 	else:
 		logln("SKIP real hold: no HOLD note in chart")
 
