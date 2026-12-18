@@ -19,8 +19,8 @@ func _ready() -> void:
 	logf = FileAccess.open("res://tools/_shots/v401_result.txt", FileAccess.WRITE)
 	await get_tree().process_frame
 
-	check(GameConfig.VERSION == "4.1.1", "GameConfig.VERSION = 4.1.1")
-	check(GameConfig.CODENAME == "ECLIPSE", "major-version codename kept")
+	check(GameConfig.VERSION == "4.1.2", "GameConfig.VERSION = 4.1.2")
+	check(GameConfig.CODENAME == "AURORA", "codename = AURORA")
 
 	# --- Judge: hold double-judgment fix ---
 	var j := EndJudge.new(2, 1.0)

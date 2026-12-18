@@ -145,7 +145,7 @@ def main():
 
     commit_payload = {
         "message": os.environ.get("COMMIT_MSG",
-            "Endgros v3.0 ECLIPSE - full source, charts and chart builder"),
+            "Endgros v4.x AURORA - full source, charts and chart builder"),
         "tree": tree["sha"],
     }
     if parent:

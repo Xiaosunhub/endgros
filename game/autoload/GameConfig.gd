@@ -6,8 +6,8 @@ const SETTINGS_PATH := "user://settings_endgros.json"
 
 ## Single source of truth for the on-screen edition strings. Bump VERSION on
 ## every release; change CODENAME only on a MAJOR version (v4->v5->v6...).
-const VERSION := "4.1.1"
-const CODENAME := "ECLIPSE"
+const VERSION := "4.1.2"
+const CODENAME := "AURORA"
 
 const DEFAULT_SETTINGS := {
 	"repo_url": "",
