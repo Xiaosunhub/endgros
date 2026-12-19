@@ -49,11 +49,6 @@ func show_calibration() -> void:
 	screen.finished.connect(show_settings)
 	swap_screen(screen)
 
-func show_editor() -> void:
-	var screen := ChartEditorScreen.new()
-	screen.back_requested.connect(show_title)
-	swap_screen(screen)
-
 func start_game(pack: Dictionary, diff: String) -> void:
 	# Loading interstitial first: it performs the pack load, shows tips in
 	# the bottom-left corner, then hands the loaded pack to gameplay.

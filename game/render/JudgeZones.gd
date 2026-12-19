@@ -24,21 +24,11 @@ func pulse(line_id: int, lane: int) -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	var t := now_ms * 0.001
-	var spin := t * 0.9
-	var pulse_amt := clampf((_pulse_until - now_ms) / 130.0, 0.0, 1.0)
-	for tr in tracks:
-		if not tr.is_active(now_ms):
-			continue
-		var st: LineTrack.State = tr.sample(now_ms)
-		if st.alpha <= 0.01:
-			continue
-		for lane in range(LineTrack.LANE_COUNT):
-			# Trackless: landing rings sit at the fixed chart-x cell centres.
-			var off := LineTrack.x_to_offset(LineTrack.x_of_cell(lane))
-			var c := st.pos + st.direction * off
-			var hot := pulse_amt if (pulse_amt > 0.0 and tr.line_id == _pulse_line and lane == _pulse_lane) else 0.0
-			_draw_zone(c, spin + float(lane) * 0.35, st.alpha, hot)
+	# User decision (2026-12-19): the golden landing rings / squares / diamonds
+	# under every key were "the yellow stuff that does nothing" — removed.
+	# The node, setup() and pulse() calls stay intact so screen logic and
+	# future hooks are unaffected; we simply draw no decoration.
+	pass
 
 func _draw_zone(c: Vector2, spin: float, alpha: float, hot: float) -> void:
 	var a := alpha

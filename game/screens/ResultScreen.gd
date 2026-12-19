@@ -104,7 +104,7 @@ func _build() -> void:
 	if bool(_result.get("new_best", false)):
 		var prev: int = int(_result.get("prev_best", 0))
 		var gain: int = int(_result.get("score", 0)) - prev
-		ribbon = _ribbon("NEW BEST%s" % ("   +%d" % gain if prev > 0 else ""),
+		ribbon = _ribbon(I18n.t("NEW BEST") + ("   +%d" % gain if prev > 0 else ""),
 				Color(1.0, 0.85, 0.35))
 		ribbon.position = Vector2(120, 660)
 		ribbon.rotation_degrees = -6.0
@@ -138,14 +138,14 @@ func _build() -> void:
 	var rows: Array[Control] = []
 
 	# SCORE: caption + huge rolling number.
-	rows.append(_card_row(card, "SCORE", Vector2(48, 40), 20, Color(0.55, 0.66, 0.85)))
+	rows.append(_card_row(card, I18n.t("SCORE"), Vector2(48, 40), 20, Color(0.55, 0.66, 0.85)))
 	_target_score = float(_result.get("score", 0))
 	_display_score = 0.0
 	_score_label = _card_row(card, "0000000", Vector2(48, 66), 72, Color(1, 1, 1))
 	rows.append(_score_label)
 
 	# ACCURACY right column.
-	rows.append(_card_row(card, "ACCURACY", Vector2(560, 40), 20, Color(0.55, 0.66, 0.85)))
+	rows.append(_card_row(card, I18n.t("ACCURACY"), Vector2(560, 40), 20, Color(0.55, 0.66, 0.85)))
 	rows.append(_card_row(card, "%.4f%%" % (float(_result.get("accuracy", 0.0)) * 100.0),
 			Vector2(560, 66), 46, Color(0.65, 0.93, 1.0)))
 
@@ -190,7 +190,7 @@ func _build() -> void:
 
 	# MAX COMBO + FULL COMBO / ALL PERFECT badge.
 	var mc: int = int(_result.get("max_combo", 0))
-	rows.append(_card_row(card, "MAX COMBO", Vector2(48, jy + 4), 22,
+	rows.append(_card_row(card, I18n.t("MAX COMBO"), Vector2(48, jy + 4), 22,
 			Color(0.55, 0.66, 0.85)))
 	rows.append(_card_row(card, "%d / %d" % [mc, total], Vector2(220, jy - 2), 30,
 			Color(0.9, 0.95, 1.0)))
@@ -201,7 +201,7 @@ func _build() -> void:
 		rows.append(_badge(card, fc, Vector2(560, jy), _rank_col))
 
 	# EARLY / LATE footer.
-	rows.append(_card_row(card, "EARLY  %d        LATE  %d" % [
+	rows.append(_card_row(card, I18n.t("EARLY  %d        LATE  %d") % [
 		int(_result.get("early", 0)), int(_result.get("late", 0))],
 		Vector2(48, jy + 48), 20, Color(0.68, 0.78, 0.95)))
 
@@ -210,7 +210,7 @@ func _build() -> void:
 	var mc2 := int(_result.get("max_chord", 0))
 	var mcc := int(_result.get("max_chord_chain", 0))
 	if cg > 0:
-		rows.append(_card_row(card, "CHORD  %d groups   MAX x%d   CHAIN %d" % [cg, mc2, mcc],
+		rows.append(_card_row(card, I18n.t("CHORD  %d groups   MAX x%d   CHAIN %d") % [cg, mc2, mcc],
 				Vector2(48, jy + 84), 20, Color(1.0, 0.86, 0.48)))
 
 	# Stagger slide-in for card contents.
@@ -226,12 +226,12 @@ func _build() -> void:
 				.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 
 	# ---- Bottom buttons, centered ----
-	var retry := UiKit.menu_button("↻   RETRY", func() -> void: retry_requested.emit(), 26)
+	var retry := UiKit.menu_button(I18n.t("↻   RETRY"), func() -> void: retry_requested.emit(), 26)
 	retry.position = Vector2(vp.x * 0.5 - 300.0, vp.y - 112.0)
 	retry.size = Vector2(280.0, 62.0)
 	add_child(retry)
 
-	var select := UiKit.menu_button("◀   SONG SELECT", func() -> void: select_requested.emit(), 26)
+	var select := UiKit.menu_button(I18n.t("◀   SONG SELECT"), func() -> void: select_requested.emit(), 26)
 	select.position = Vector2(vp.x * 0.5 + 20.0, vp.y - 112.0)
 	select.size = Vector2(320.0, 62.0)
 	add_child(select)

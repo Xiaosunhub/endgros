@@ -157,7 +157,7 @@ func _build_chrome() -> void:
 	var fx: Node2D = UiFxScene.new()
 	add_child(fx)
 
-	var head := UiKit.title_label("SONG  SELECT", 56, Color(0.7, 0.95, 1.0))
+	var head := UiKit.title_label(I18n.t("SONG  SELECT"), 56, Color(0.7, 0.95, 1.0))
 	head.position = Vector2(90, 36)
 	add_child(head)
 
@@ -260,14 +260,14 @@ func _show_chapters() -> void:
 		cards_holder.add_child(panel)
 
 		# Big index (on the selected card).
-		var big := UiKit.title_label("FREE" if is_free else "%02d" % (ci + 1),
+		var big := UiKit.title_label(I18n.t("FREE") if is_free else "%02d" % (ci + 1),
 				46, Color(col.r, col.g, col.b, 0.95 if unlocked else 0.35))
 		big.position = Vector2(24, 28)
 		panel.add_child(big)
 
 		# Chapter name.
-		var name_text := "FREE PLAY" if is_free \
-				else String(GameConfig.CHAPTERS[ci].get("name", "CHAPTER"))
+		var name_text := I18n.t("FREE PLAY") if is_free \
+				else I18n.t(String(GameConfig.CHAPTERS[ci].get("name", "CHAPTER")))
 		var name_l := Label.new()
 		name_l.text = name_text
 		name_l.position = Vector2(24, 142)
@@ -285,13 +285,13 @@ func _show_chapters() -> void:
 		status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		status.add_theme_font_size_override("font_size", 14)
 		if is_empty and unlocked:
-			status.text = "◇  COMING SOON"
+			status.text = I18n.t("◇  COMING SOON")
 			status.add_theme_color_override("font_color", Color(0.55, 0.62, 0.72))
 		elif unlocked:
-			status.text = "▶  TAP AGAIN TO ENTER"
+			status.text = I18n.t("▶  TAP AGAIN TO ENTER")
 			status.add_theme_color_override("font_color", col)
 		else:
-			status.text = "🔒  LOCKED  —  %s" % hint
+			status.text = I18n.t("🔒  LOCKED  —  %s") % hint
 			status.add_theme_color_override("font_color", Color(0.62, 0.66, 0.75))
 		panel.add_child(status)
 
@@ -309,7 +309,7 @@ func _show_chapters() -> void:
 		panel.add_child(bar_l)
 
 		var parts := name_text.split("·")
-		var short_title: String = "PLAY" if is_free else \
+		var short_title: String = I18n.t("FREE") if is_free else \
 				String(parts[parts.size() - 1]).strip_edges()
 		var bar_name := Label.new()
 		bar_name.text = _vertical_title(short_title)
@@ -348,12 +348,12 @@ func _show_chapters() -> void:
 
 	# Back to title.
 	var bottom_y := vp.y - 100.0
-	var back := UiKit.menu_button("◀   BACK", func() -> void: get_parent().show_title())
+	var back := UiKit.menu_button(I18n.t("◀   BACK"), func() -> void: get_parent().show_title())
 	back.position = Vector2(90.0, bottom_y)
 	back.size = Vector2(220.0, 56.0)
 	chapter_root.add_child(back)
 
-	var refresh := UiKit.menu_button("↻   REFRESH", func() -> void:
+	var refresh := UiKit.menu_button(I18n.t("↻   REFRESH"), func() -> void:
 		SongLibrary.rescan())
 	refresh.position = Vector2(330.0, bottom_y)
 	refresh.size = Vector2(220.0, 56.0)
@@ -461,7 +461,7 @@ func _nudge_locked(panel: Control, status: Label, hint: String) -> void:
 	var px := panel.position.x
 	for amp in [10.0, -8.0, 5.0, -2.0, 0.0]:
 		tw.tween_property(panel, "position:x", px + amp, 0.05)
-	status.text = "🔒  LOCKED\n%s" % hint
+	status.text = I18n.t("🔒  LOCKED\n%s") % hint
 	status.add_theme_color_override("font_color", Color(1.0, 0.55, 0.6))
 	var tw2 := create_tween()
 	tw2.tween_interval(0.9)
@@ -483,8 +483,8 @@ func _enter_chapter(idx: int) -> void:
 	load_root.add_child(dim)
 
 	var col := CHAPTER_COLORS[3] if idx < 0 else CHAPTER_COLORS[idx]
-	var name_text := "FREE PLAY" if idx < 0 \
-			else String(GameConfig.CHAPTERS[idx].get("name", "CHAPTER"))
+	var name_text := I18n.t("FREE PLAY") if idx < 0 \
+			else I18n.t(String(GameConfig.CHAPTERS[idx].get("name", "CHAPTER")))
 
 	var head := UiKit.title_label(name_text, 54, col)
 	head.position = Vector2(0, get_viewport_rect().size.y * 0.38)
@@ -493,7 +493,7 @@ func _enter_chapter(idx: int) -> void:
 	load_root.add_child(head)
 
 	var sub := Label.new()
-	sub.text = "LOADING  CHAPTER…"
+	sub.text = I18n.t("LOADING  CHAPTER…")
 	sub.position = Vector2(0, get_viewport_rect().size.y * 0.38 + 84.0)
 	sub.size = Vector2(get_viewport_rect().size.x, 34)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -545,8 +545,8 @@ func _show_list(idx: int) -> void:
 	list_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(list_root)
 
-	var chap_name := "FREE PLAY" if idx < 0 \
-			else String(GameConfig.CHAPTERS[idx].get("name", "CHAPTER"))
+	var chap_name := I18n.t("FREE PLAY") if idx < 0 \
+			else I18n.t(String(GameConfig.CHAPTERS[idx].get("name", "CHAPTER")))
 	list_head_label = UiKit.title_label(chap_name, 34,
 			CHAPTER_COLORS[3] if idx < 0 else CHAPTER_COLORS[idx])
 	list_head_label.position = Vector2(770, 92)
@@ -592,7 +592,7 @@ func _show_list(idx: int) -> void:
 	artist_label.size = Vector2(760, 40)
 	list_root.add_child(artist_label)
 
-	var diff_head := UiKit.title_label("DIFFICULTY", 22, Color(0.55, 0.7, 0.9), false)
+	var diff_head := UiKit.title_label(I18n.t("DIFFICULTY"), 22, Color(0.55, 0.7, 0.9), false)
 	diff_head.position = Vector2(772, 300)
 	list_root.add_child(diff_head)
 
@@ -609,12 +609,12 @@ func _show_list(idx: int) -> void:
 		c.position.x += dx
 
 	var bottom_y := get_viewport_rect().size.y - 100.0
-	var back := UiKit.menu_button("◀   CHAPTERS", func() -> void: _show_chapters())
+	var back := UiKit.menu_button(I18n.t("◀   CHAPTERS"), func() -> void: _show_chapters())
 	back.position = Vector2(90.0, bottom_y)
 	back.size = Vector2(220.0, 56.0)
 	list_root.add_child(back)
 
-	var refresh := UiKit.menu_button("↻   REFRESH", func() -> void: SongLibrary.rescan())
+	var refresh := UiKit.menu_button(I18n.t("↻   REFRESH"), func() -> void: SongLibrary.rescan())
 	refresh.position = Vector2(330.0, bottom_y)
 	refresh.size = Vector2(220.0, 56.0)
 	list_root.add_child(refresh)
@@ -653,10 +653,10 @@ func refresh_list() -> void:
 			item_list.select(r)
 			_on_item_selected(r)
 			return
-	title_label.text = "NO PACKS"
+	title_label.text = I18n.t("NO PACKS")
 	artist_label.text = ""
 	var hint := Label.new()
-	hint.text = "No packs found.\nUse SONG LIBRARY on the title screen."
+	hint.text = I18n.t("No packs found.\nUse SONG LIBRARY on the title screen.")
 	hint.add_theme_font_size_override("font_size", 26)
 	hint.add_theme_color_override("font_color", Color(0.6, 0.7, 0.9))
 	diff_box.add_child(hint)
@@ -690,7 +690,7 @@ func _on_item_selected(index: int) -> void:
 	var diffs: Array = s.get("difficulties", [])
 	if diffs.is_empty():
 		var hint := Label.new()
-		hint.text = "No difficulties in this pack."
+		hint.text = I18n.t("No difficulties in this pack.")
 		hint.add_theme_font_size_override("font_size", 24)
 		diff_box.add_child(hint)
 		return

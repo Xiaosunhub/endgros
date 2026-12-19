@@ -48,7 +48,7 @@ func _ready() -> void:
 	], 0, true)
 	_line_renderer.setup([tr], null)
 
-	var head := UiKit.title_label("LOADING", 58, Color(0.85, 0.95, 1.0))
+	var head := UiKit.title_label(I18n.t("LOADING"), 58, Color(0.85, 0.95, 1.0))
 	head.position = Vector2(0, vp.y * 0.14)
 	head.size = Vector2(vp.x, 70)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -77,7 +77,7 @@ func _ready() -> void:
 
 	var d_color := UiKit.diff_color(_diff)
 	var d_label := Label.new()
-	d_label.text = "DIFFICULTY  %s" % _diff
+	d_label.text = I18n.t("DIFFICULTY  %s") % _diff
 	d_label.position = Vector2(0, vp.y * 0.32 + 108.0)
 	d_label.size = Vector2(vp.x, 34)
 	d_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -94,7 +94,7 @@ func _ready() -> void:
 	add_child(_bar)
 
 	_status_label = Label.new()
-	_status_label.text = "NOW LOADING…"
+	_status_label.text = I18n.t("NOW LOADING…")
 	_status_label.position = Vector2(0, vp.y * 0.62 + 18.0)
 	_status_label.size = Vector2(vp.x, 30)
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -107,7 +107,7 @@ func _ready() -> void:
 	if not _tips.is_empty():
 		_tip_idx = randi() % _tips.size()
 		var tip_head := Label.new()
-		tip_head.text = "TIP"
+		tip_head.text = I18n.t("TIP")
 		tip_head.position = Vector2(48.0, vp.y - 152.0)
 		tip_head.size = Vector2(620.0, 26.0)
 		tip_head.add_theme_font_size_override("font_size", 18)
@@ -156,9 +156,9 @@ func _begin() -> void:
 	if _done:
 		return
 	if not bool(res.get("ok", false)):
-		_status_label.text = "LOAD FAILED — %s" % String(res.get("error", "?"))
+		_status_label.text = I18n.t("LOAD FAILED — %s") % String(res.get("error", "?"))
 		_status_label.add_theme_color_override("font_color", Color(1.0, 0.45, 0.5))
-		var back := UiKit.menu_button("◀  BACK", func() -> void: load_failed.emit(), 22)
+		var back := UiKit.menu_button(I18n.t("◀  BACK"), func() -> void: load_failed.emit(), 22)
 		back.position = Vector2(get_viewport_rect().size.x * 0.5 - 170.0,
 				get_viewport_rect().size.y * 0.72)
 		back.size = Vector2(340, 60)
@@ -185,10 +185,10 @@ func _load_tips() -> Array[String]:
 		if not tips.is_empty():
 			return tips
 	return [
-		"Tap: click the bar as it crosses the line.",
-		"Drag: just catch it, no click needed.",
-		"Flick: swipe in any direction.",
-		"Hold: keep the key down until the tail.",
+		I18n.t("Tap: click the bar as it crosses the line."),
+		I18n.t("Drag: just catch it, no click needed."),
+		I18n.t("Flick: swipe in any direction."),
+		I18n.t("Hold: keep the key down until the tail."),
 	]
 
 func _read_tip_file(path: String) -> Array[String]:

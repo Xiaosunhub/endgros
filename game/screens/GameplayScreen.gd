@@ -340,11 +340,11 @@ func _build_ui() -> void:
 	pause_btn.pressed.connect(_toggle_pause)
 	root.add_child(pause_btn)
 
-	var quit := _hud_chip("✕  QUIT", 108.0, 248.0)
+	var quit := _hud_chip(I18n.t("✕  QUIT"), 108.0, 248.0)
 	quit.pressed.connect(_on_quit)
 	root.add_child(quit)
 
-	_corner_label(root, "KEYS  1 - 0   |   ESC pause", Control.PRESET_CENTER_BOTTOM,
+	_corner_label(root, I18n.t("KEYS  1 - 0   |   ESC pause"), Control.PRESET_CENTER_BOTTOM,
 			-220.0, -54.0, 440.0, 20, Color(0.6, 0.7, 0.9),
 			HORIZONTAL_ALIGNMENT_CENTER)
 
@@ -380,14 +380,14 @@ func _build_ui() -> void:
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	dim.color = Color(0.02, 0.03, 0.09, 0.78)
 	pause_panel.add_child(dim)
-	var title := _label(pause_panel, "PAUSED", 0, 300, 64, Color.WHITE)
+	var title := _label(pause_panel, I18n.t("PAUSED"), 0, 300, 64, Color.WHITE)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	title.offset_top = 300
 	title.offset_bottom = 380
-	_button(pause_panel, "▶  Resume", 790, 400, 340, 66, _on_resume)
-	_button(pause_panel, "↺  Restart", 790, 478, 340, 66, _on_restart)
-	_button(pause_panel, "✕  Quit", 790, 556, 340, 66, _on_quit)
+	_button(pause_panel, I18n.t("▶  Resume"), 790, 400, 340, 66, _on_resume)
+	_button(pause_panel, I18n.t("↺  Restart"), 790, 478, 340, 66, _on_restart)
+	_button(pause_panel, I18n.t("✕  Quit"), 790, 556, 340, 66, _on_quit)
 
 ## Small dark translucent HUD chip button (pause / quit), matching the
 ## overall style instead of Godot's default gray theme.
@@ -676,7 +676,7 @@ func _try_hit_cell(cell: int) -> void:
 	if nag >= 0 and not _flick_nagged.has(nag):
 		_flick_nagged[nag] = true
 		effects.spawn_text(_note_pos_at(_nlines[nag], _nxs[nag]) + Vector2(0, -42),
-				"SWIPE!", Color(1.0, 0.72, 0.9))
+				I18n.t("SWIPE!"), Color(1.0, 0.72, 0.9))
 
 func _track_for(id: int) -> LineTrack:
 	for tr in tracks:
@@ -747,7 +747,7 @@ func _pointer_press(pos: Vector2) -> void:
 	if nag >= 0 and not _flick_nagged.has(nag):
 		_flick_nagged[nag] = true
 		effects.spawn_text(_note_pos_at(_nlines[nag], _nxs[nag]) + Vector2(0, -42),
-				"SWIPE!", Color(1.0, 0.72, 0.9))
+				I18n.t("SWIPE!"), Color(1.0, 0.72, 0.9))
 
 func _pointer_try_flick() -> void:
 	# Flick = swipe in ANY direction: cumulative pointer travel near the note.
@@ -839,7 +839,7 @@ func _update_holds() -> void:
 			judge.register(EndJudge.Grade.MISS)
 			judge.break_chord_chain()
 			effects.spawn_text(_note_pos(chart.notes[note]) + Vector2(0, -30),
-					"LOST", Color(1.0, 0.35, 0.45))
+					I18n.t("LOST"), Color(1.0, 0.35, 0.45))
 		else:
 			if float(h.get("grace_until", -1.0)) >= 0.0:
 				h["grace_until"] = -1.0
@@ -922,10 +922,10 @@ func _flush_chord_fx() -> void:
 	var size := _chord_bucket_size
 	var chain := judge.chord_chain
 	effects.spawn_text(_chord_bucket_pos + Vector2(0, -74),
-			"CHORD x%d" % size, Color(1.0, 0.9, 0.45))
+			I18n.t("CHORD x%d") % size, Color(1.0, 0.9, 0.45))
 	if chain >= 2:
 		effects.spawn_text(_chord_bucket_pos + Vector2(0, -108),
-				"CHORD CHAIN %d" % chain, Color(1.0, 0.68, 0.35))
+				I18n.t("CHORD CHAIN %d") % chain, Color(1.0, 0.68, 0.35))
 	if chain > 0 and chain % 10 == 0:
 		effects.spawn_combo(chain)
 	backdrop.hit_pulse()
@@ -985,7 +985,7 @@ func _miss_one(i: int) -> void:
 	judge.register(EndJudge.Grade.MISS)
 	judge.break_chord_chain()
 	effects.spawn_text(_note_pos_at(_nlines[i], _nxs[i]) + Vector2(0, -30),
-			"MISS", Color(1.0, 0.35, 0.45))
+			I18n.t("MISS"), Color(1.0, 0.35, 0.45))
 
 func _process_chart_effects() -> void:
 	while effect_cursor < chart.effects.size():
@@ -1004,7 +1004,7 @@ func _update_hud(delta: float) -> void:
 	score_label.text = "%07d" % int(round(_display_score))
 	if judge.combo != _display_combo:
 		_display_combo = judge.combo
-		combo_label.text = ("%d  COMBO" % judge.combo) if judge.combo > 1 else ""
+		combo_label.text = (I18n.t("%d  COMBO") % judge.combo) if judge.combo > 1 else ""
 		if judge.combo > 1:
 			combo_label.pivot_offset = combo_label.size * 0.5
 			combo_label.scale = Vector2(1.32, 1.32)

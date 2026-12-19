@@ -184,7 +184,7 @@ func _build_ui() -> void:
 	progress.add_theme_stylebox_override("fill", fill)
 	root.add_child(progress)
 
-	var back := UiKit.menu_button("◀  BACK", func() -> void: finished.emit(), 22)
+	var back := UiKit.menu_button(I18n.t("◀  BACK"), func() -> void: finished.emit(), 22)
 	back.position = Vector2(36, 36)
 	back.size = Vector2(190, 54)
 	root.add_child(back)
@@ -204,9 +204,9 @@ func _start_step(idx: int) -> void:
 	_chord_first_t = -1e9
 	key_cells.clear_all()
 	var cfg: Dictionary = STEPS[idx]
-	title_label.text = "TUTORIAL  %d / %d     %s" % [idx + 1, STEPS.size(), String(cfg["name"])]
+	title_label.text = I18n.t("TUTORIAL  %d / %d     %s") % [idx + 1, STEPS.size(), I18n.t(String(cfg["name"]))]
 	title_label.add_theme_color_override("font_color", cfg["color"])
-	how_label.text = String(cfg["head"]) + "\n" + String(cfg["how"])
+	how_label.text = I18n.t(String(cfg["head"])) + "\n" + I18n.t(String(cfg["how"]))
 	feedback_label.modulate.a = 0.0
 	progress.value = idx
 
@@ -262,7 +262,7 @@ func _process(delta: float) -> void:
 		return
 	if type == -2:
 		if t > NOTE_T + WINDOW + 100.0:
-			_fail("MISS — press two keys together")
+			_fail(I18n.t("MISS — press two keys together"))
 		return
 	if type < 0:
 		return
@@ -274,9 +274,9 @@ func _process(delta: float) -> void:
 		if hold_start >= 0.0 and t - hold_start >= HOLD_MS * 0.75:
 			_success()
 		elif hold_start < 0.0 and t > NOTE_T + WINDOW + 100.0:
-			_fail("MISS — try again")
+			_fail(I18n.t("MISS — try again"))
 	elif t > NOTE_T + WINDOW + 100.0:
-		_fail("MISS — try again")
+		_fail(I18n.t("MISS — try again"))
 
 func _success() -> void:
 	if step_done:
@@ -334,7 +334,7 @@ func _input(event: InputEvent) -> void:
 					and not step_done and t - hold_start < HOLD_MS * 0.75:
 				notes_renderer.mark(0, 3)  # early release: body dims
 				hold_start = -1.0
-				_fail("LOST — keep holding")
+				_fail(I18n.t("LOST — keep holding"))
 	elif event is InputEventMouseButton:
 		if event.pressed:
 			_pointer_down = true
@@ -348,7 +348,7 @@ func _input(event: InputEvent) -> void:
 					and not step_done and t - hold_start < HOLD_MS * 0.75:
 				notes_renderer.mark(0, 3)  # early release: body dims
 				hold_start = -1.0
-				_fail("LOST — keep holding")
+				_fail(I18n.t("LOST — keep holding"))
 	elif (event is InputEventMouseMotion or event is InputEventScreenDrag) and _pointer_down:
 		_pointer_travel += event.relative.length()
 		_pointer_pos = event.position
@@ -385,7 +385,7 @@ func _input(event: InputEvent) -> void:
 			else:
 				_last_flick_cell = cell
 				_last_flick_t = t
-				_hint("SWIPE: press two adjacent keys fast (1 then 2), or drag the mouse")
+				_hint(I18n.t("SWIPE: press two adjacent keys fast (1 then 2), or drag the mouse"))
 		elif type == EndChart.HOLD:
 			hold_start = t
 			hold_cell = cell

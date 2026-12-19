@@ -53,13 +53,13 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(root)
 
-	var head := UiKit.title_label("JUDGE  CALIBRATION", 54, Color(0.7, 0.95, 1.0))
+	var head := UiKit.title_label(I18n.t("JUDGE  CALIBRATION"), 54, Color(0.7, 0.95, 1.0))
 	head.position = Vector2(0, 70)
 	head.size = Vector2(get_viewport_rect().size.x, 70)
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(head)
 
-	var sub := UiKit.title_label("在听到节拍音的瞬间按空格 / 点击 · Tap on the beat", 24,
+	var sub := UiKit.title_label(I18n.t("Tap SPACE / click exactly on the beat"), 24,
 			Color(1.0, 0.6, 0.82), false)
 	sub.position = Vector2(0, 150)
 	sub.size = Vector2(get_viewport_rect().size.x, 40)
@@ -83,7 +83,7 @@ func _ready() -> void:
 	root.add_child(_result_label)
 
 	var hint := Label.new()
-	hint.text = "取 8 次偏差的中位数，忽略明显按错的拍。结果会保存到 SETTINGS 的 JUDGE OFFSET。"
+	hint.text = I18n.t("Median of 8 samples; wild taps are ignored. Result is saved to JUDGE OFFSET in SETTINGS.")
 	hint.position = Vector2(0, get_viewport_rect().size.y - 232)
 	hint.size = Vector2(get_viewport_rect().size.x, 34)
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -91,20 +91,20 @@ func _ready() -> void:
 	hint.add_theme_color_override("font_color", Color(0.5, 0.62, 0.82))
 	root.add_child(hint)
 
-	_apply_btn = UiKit.menu_button("✓  APPLY & SAVE", func() -> void: _apply(), 26)
+	_apply_btn = UiKit.menu_button(I18n.t("✓  APPLY & SAVE"), func() -> void: _apply(), 26)
 	_apply_btn.position = Vector2(get_viewport_rect().size.x * 0.5 - 220.0,
 			get_viewport_rect().size.y - 170.0)
 	_apply_btn.size = Vector2(200.0, 60.0)
 	_apply_btn.visible = false
 	root.add_child(_apply_btn)
 
-	var retry := UiKit.menu_button("↻  RETRY", func() -> void: _begin(), 26)
+	var retry := UiKit.menu_button(I18n.t("↻  RETRY"), func() -> void: _begin(), 26)
 	retry.position = Vector2(get_viewport_rect().size.x * 0.5 - 10.0,
 			get_viewport_rect().size.y - 170.0)
 	retry.size = Vector2(180.0, 60.0)
 	root.add_child(retry)
 
-	var back := UiKit.menu_button("◀  BACK", func() -> void: finished.emit(), 26)
+	var back := UiKit.menu_button(I18n.t("◀  BACK"), func() -> void: finished.emit(), 26)
 	back.position = Vector2(get_viewport_rect().size.x * 0.5 + 180.0,
 			get_viewport_rect().size.y - 170.0)
 	back.size = Vector2(180.0, 60.0)
@@ -150,7 +150,7 @@ func _begin() -> void:
 	_start_us = Time.get_ticks_usec()
 	_apply_btn.visible = false
 	_result_label.text = ""
-	_progress_label.text = "准备…  跟着节拍按 SPACE"
+	_progress_label.text = I18n.t("Ready… tap SPACE on the beat")
 
 func _process(delta: float) -> void:
 	_pulse = maxf(0.0, _pulse - delta * 3.2)
@@ -169,7 +169,7 @@ func _process(delta: float) -> void:
 		_pulse = 1.0
 		_next_beat += 1
 	var sampled := _errors.size()
-	_progress_label.text = "节拍 %d / %d      已采样 %d / %d" % [
+	_progress_label.text = I18n.t("Beat %d / %d      Sampled %d / %d") % [
 			mini(_next_beat, total_beats), total_beats, sampled, SAMPLE_BEATS]
 	# Finish as soon as we have enough samples, OR after the last beat has
 	# been and gone for a full beat (tolerates missed taps instead of hanging).
@@ -213,7 +213,7 @@ func tap_now() -> void:
 	# Warm-up beats are not sampled; mark them used so they are not retried.
 	_used_beats[best_i] = true
 	if best_i < LEAD_BEATS:
-		_result_label.text = "热身拍…"
+		_result_label.text = I18n.t("warm-up beat…")
 		return
 	var err := float(tap_us - _beat_times[best_i]) / 1000.0
 	_errors.append(err)
@@ -223,17 +223,17 @@ func _finish() -> void:
 	_running = false
 	_done = true
 	if _errors.is_empty():
-		_result_label.text = "没有采到有效点击，请重试"
+		_result_label.text = I18n.t("No valid taps captured, please retry")
 		return
 	var sorted := _errors.duplicate()
 	sorted.sort()
 	_suggested = sorted[sorted.size() / 2]  # median
-	_result_label.text = "建议 JUDGE OFFSET = %+d ms" % int(_suggested)
+	_result_label.text = I18n.t("Suggested JUDGE OFFSET = %+d ms") % int(_suggested)
 	_apply_btn.visible = true
 
 func _apply() -> void:
 	GameConfig.set_value("judge_offset_ms", snappedf(_suggested, 1.0))
-	_result_label.text = "已保存：JUDGE OFFSET = %+d ms" % int(_suggested)
+	_result_label.text = I18n.t("Saved: JUDGE OFFSET = %+d ms") % int(_suggested)
 	_apply_btn.visible = false
 
 func _draw() -> void:

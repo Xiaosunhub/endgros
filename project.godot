@@ -20,6 +20,7 @@ config/icon="res://icon.png"
 [autoload]
 
 GameConfig="*res://game/autoload/GameConfig.gd"
+I18n="*res://game/autoload/I18n.gd"
 ChartLoader="*res://game/autoload/ChartLoader.gd"
 SongLibrary="*res://game/autoload/SongLibrary.gd"
 

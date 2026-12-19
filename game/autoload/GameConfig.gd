@@ -186,13 +186,13 @@ func chapter_unlock_hint(chapter_idx: int) -> String:
 			if String(s.get("id", "")) == boss:
 				boss_title = String(s.get("title", boss))
 				break
-	return "Clear %s with A or better (any difficulty) to unlock" % boss_title
+	return I18n.t("Clear %s with A or better (any difficulty) to unlock") % boss_title
 
 ## Human-readable unlock requirement for the locked button subtitle.
 func unlock_hint_for(diff_name: String) -> String:
 	var d := diff_name.to_upper()
 	if d == "IN":
-		return "HD 达到 A 解锁"
+		return I18n.t("HD 达到 A 解锁")
 	if d == "IM":
-		return "IN 达到 A 解锁"
+		return I18n.t("IN 达到 A 解锁")
 	return ""
