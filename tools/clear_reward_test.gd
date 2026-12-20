@@ -1,8 +1,8 @@
 extends Node
-## Regression for the Chapter 2 clear-reward song (Level!):
-## - hidden until Beethoven's Blessing has any recorded clear
+## Regression for the Chapter 2 boss / clear-reward song (Level!):
+## - hidden until Beethoven's Blessing reaches rank A on any difficulty
 ## - never leaks into FREE PLAY
-## - Chapter 2 boss stays Beethoven (so Chapter 3 unlock is unchanged)
+## - Chapter 2 boss IS Level! (Chapter 3 unlock therefore keys on Level!)
 ## - the level pack loads with EZ6/HD9/IN15/Im17
 
 var logf: FileAccess
@@ -17,35 +17,52 @@ func check(ok: bool, label: String) -> void:
 	if not ok:
 		failures += 1
 
+func clear_bests(song: String) -> void:
+	for d in ["EZ", "HD", "IN", "IM", "AT"]:
+		GameConfig.settings.erase("best_%s_%s" % [song, d])
+		GameConfig.settings.erase("best_%s_%s_score" % [song, d])
+
 func _ready() -> void:
 	logf = FileAccess.open("res://tools/_shots/clear_reward_result.txt", FileAccess.WRITE)
 	await get_tree().process_frame
 
 	# Snapshot the affected settings so we restore them at the end.
 	var saved: Dictionary = {}
-	for d in ["EZ", "HD", "IN", "IM", "AT"]:
-		var k := "best_beethoven_%s" % d
-		saved[k] = GameConfig.settings.get(k, null)
-		saved[k + "_score"] = GameConfig.settings.get(k + "_score", null)
+	for song in ["beethoven", "level"]:
+		for d in ["EZ", "HD", "IN", "IM", "AT"]:
+			var k := "best_%s_%s" % [song, d]
+			saved[k] = GameConfig.settings.get(k, null)
+			saved[k + "_score"] = GameConfig.settings.get(k + "_score", null)
 
 	# --- chapter wiring ---
 	check(GameConfig.chapter_index_for_song("level") == 1, "level is in chapter 2")
-	check(GameConfig.chapter_boss_id(1) == "beethoven", "ch2 boss stays beethoven (not level)")
+	check(GameConfig.chapter_boss_id(1) == "level", "ch2 boss is level")
 	check(GameConfig.CLEAR_REWARD_SONGS.has("level"), "level is a clear-reward song")
 	check(String(GameConfig.CLEAR_REWARD_SONGS["level"]) == "beethoven", "level gated by beethoven")
 
-	# --- reset any beethoven clears, then check hidden ---
-	for d in ["EZ", "HD", "IN", "IM", "AT"]:
-		GameConfig.settings.erase("best_beethoven_%s" % d)
-		GameConfig.settings.erase("best_beethoven_%s_score" % d)
-	check(not GameConfig.is_song_visible("level"), "level hidden before beethoven cleared")
+	SongLibrary.rescan()
+
+	# --- hidden until Beethoven reaches A ---
+	clear_bests("beethoven")
+	clear_bests("level")
+	check(not GameConfig.is_song_visible("level"), "level hidden before beethoven reaches A")
 	check(GameConfig.is_song_visible("beethoven"), "beethoven itself always visible")
 	check(GameConfig.is_song_visible("grrrls"), "normal song always visible")
 	check(GameConfig.is_song_visible("djtiton"), "free-play song always visible")
 
-	# A clear on ANY difficulty reveals it.
 	GameConfig.record_result("beethoven", "EZ", "C", 700000)
-	check(GameConfig.is_song_visible("level"), "level shown after beethoven EZ clear")
+	check(not GameConfig.is_song_visible("level"), "level still hidden at beethoven C")
+	GameConfig.record_result("beethoven", "HD", "B", 800000)
+	check(not GameConfig.is_song_visible("level"), "level still hidden at beethoven B")
+	GameConfig.record_result("beethoven", "IN", "A", 900000)
+	check(GameConfig.is_song_visible("level"), "level shown after beethoven reaches A")
+
+	# --- chapter 3 unlock now keys on the chapter-2 boss (Level!) ---
+	clear_bests("level")
+	check(not GameConfig.is_chapter_unlocked(2), "ch3 locked before level reaches A")
+	GameConfig.record_result("level", "EZ", "A", 900000)
+	check(GameConfig.is_chapter_unlocked(2), "ch3 unlocked after level reaches A")
+	check("Level" in GameConfig.chapter_unlock_hint(2), "ch3 hint names the Level! boss")
 
 	# Restore saved settings.
 	for k in saved.keys():
@@ -56,7 +73,6 @@ func _ready() -> void:
 	GameConfig.save_settings()
 
 	# --- pack integrity / difficulties ---
-	SongLibrary.rescan()
 	var found := false
 	for s in SongLibrary.all_songs():
 		if String(s.get("id", "")) == "level":

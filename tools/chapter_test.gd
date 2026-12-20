@@ -34,12 +34,15 @@ func _ready() -> void:
 		var k := String(r.get("kind", "?"))
 		kinds[k] = int(kinds.get(k, 0)) + 1
 	var texts: Array[String] = []
-	for i in range(sel.item_list.item_count):
-		var kind := "?"
-		if i < sel.rows.size():
-			kind = String(sel.rows[i].get("kind", "?"))
-		texts.append("%d[%s] %s" % [i, kind, sel.item_list.get_item_text(i)])
-	lines.append("rows kinds=%s items=%d" % [str(kinds), sel.item_list.item_count])
+	if sel.item_list != null:
+		for i in range(sel.item_list.item_count):
+			var kind := "?"
+			if i < sel.rows.size():
+				kind = String(sel.rows[i].get("kind", "?"))
+			texts.append("%d[%s] %s" % [i, kind, sel.item_list.get_item_text(i)])
+	else:
+		texts.append("(item_list not initialized in headless run)")
+	lines.append("rows kinds=%s items=%d" % [str(kinds), sel.item_list.item_count if sel.item_list != null else -1])
 	lines.append("list:\n  " + "\n  ".join(texts))
 	var f := FileAccess.open(OUT, FileAccess.WRITE)
 	f.store_string("\n".join(lines))

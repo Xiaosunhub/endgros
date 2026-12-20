@@ -141,8 +141,9 @@ const CHAPTERS := [
 ]
 
 ## Clear-reward songs: listed inside a chapter but hidden from the song list
-## until their prerequisite song has been cleared (any difficulty, any recorded
-## result = "打完"). Key = reward song id, value = prerequisite song id.
+## until their prerequisite song reaches rank A on ANY difficulty.
+## The reward song is the chapter boss (Level! is Chapter 2's boss).
+## Key = reward song id, value = prerequisite song id.
 const CLEAR_REWARD_SONGS := {
 	"level": "beethoven",
 }
@@ -164,13 +165,11 @@ func chapter_boss_id(chapter_idx: int) -> String:
 	if chapter_idx < 0 or chapter_idx >= CHAPTERS.size():
 		return ""
 	var list: Array = CHAPTERS[chapter_idx]["songs"]
-	# Clear-reward songs (e.g. Level!) are bonuses, never the chapter gate —
-	# walk back to the last normal song so progression still keys on Beethoven.
-	for i in range(list.size() - 1, -1, -1):
-		var sid := String(list[i])
-		if not CLEAR_REWARD_SONGS.has(sid):
-			return sid
-	return ""
+	if list.is_empty():
+		return ""
+	# Boss = last song of the chapter. Chapter 2's boss is Level! (the
+	# clear-reward song unlocked by reaching A on Beethoven's Blessing).
+	return String(list[list.size() - 1])
 
 func is_chapter_unlocked(idx: int) -> bool:
 	if idx <= 0 or idx >= CHAPTERS.size():
@@ -187,13 +186,13 @@ func is_chapter_unlocked(idx: int) -> bool:
 	return false
 
 ## Whether a song may appear in song select. Clear-reward songs stay invisible
-## until the gate song has at least one recorded clear result.
+## until the gate song reaches rank A or better on ANY difficulty.
 func is_song_visible(song_id: String) -> bool:
 	if not CLEAR_REWARD_SONGS.has(song_id):
 		return true
 	var gate: String = CLEAR_REWARD_SONGS[song_id]
 	for d in ["EZ", "HD", "IN", "IM", "AT"]:
-		if get_best_rank(gate, d) != "":
+		if rank_at_least(gate, d, "A"):
 			return true
 	return false
 
