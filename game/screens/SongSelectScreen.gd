@@ -636,12 +636,17 @@ func refresh_list() -> void:
 	var listed: Array[Dictionary] = []
 	if chapter_idx < 0:
 		for s in songs:
-			if GameConfig.chapter_index_for_song(String(s.get("id", ""))) < 0:
+			var sid := String(s.get("id", ""))
+			# Clear-reward songs (e.g. Level! after Beethoven) never appear in
+			# FREE PLAY — they belong to their chapter and stay hidden there.
+			if GameConfig.chapter_index_for_song(sid) < 0 and GameConfig.is_song_visible(sid):
 				listed.append(s)
 	else:
 		var ids: Array = GameConfig.CHAPTERS[chapter_idx].get("songs", [])
 		for s in songs:
-			if String(s.get("id", "")) in ids:
+			var sid := String(s.get("id", ""))
+			# Hidden clear-reward songs only show once their gate is cleared.
+			if sid in ids and GameConfig.is_song_visible(sid):
 				listed.append(s)
 
 	for s in listed:

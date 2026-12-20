@@ -129,7 +129,7 @@ func is_diff_unlocked(song_id: String, diff_name: String) -> bool:
 ## is cleared, so the chain never skips ahead.
 const CHAPTERS := [
 	{"id": "ch1", "name": "CHAPTER 1 · FIRST LIGHT", "songs": ["grrrls", "breakover"]},
-	{"id": "ch2", "name": "CHAPTER 2 · NIGHTFALL", "songs": ["beethoven"]},
+	{"id": "ch2", "name": "CHAPTER 2 · NIGHTFALL", "songs": ["beethoven", "level"]},
 	{"id": "ch3", "name": "CHAPTER 3 · AFTER DAWN", "songs": ["afterdawn", "rush_e"]},
 	{"id": "ch4", "name": "CHAPTER 4 · NEON STORM", "songs": ["neon_overdrive"]},
 	{"id": "ch5", "name": "CHAPTER 5 · CROSSFIRE", "songs": []},
@@ -139,6 +139,13 @@ const CHAPTERS := [
 	{"id": "ch9", "name": "CHAPTER 9 · STARFALL", "songs": []},
 	{"id": "ch10", "name": "CHAPTER 10 · FINALE", "songs": []},
 ]
+
+## Clear-reward songs: listed inside a chapter but hidden from the song list
+## until their prerequisite song has been cleared (any difficulty, any recorded
+## result = "打完"). Key = reward song id, value = prerequisite song id.
+const CLEAR_REWARD_SONGS := {
+	"level": "beethoven",
+}
 
 ## Nearest previous chapter (<= idx-1) that actually contains a boss song.
 func _prev_boss_chapter(idx: int) -> int:
@@ -157,9 +164,13 @@ func chapter_boss_id(chapter_idx: int) -> String:
 	if chapter_idx < 0 or chapter_idx >= CHAPTERS.size():
 		return ""
 	var list: Array = CHAPTERS[chapter_idx]["songs"]
-	if list.is_empty():
-		return ""
-	return String(list[list.size() - 1])
+	# Clear-reward songs (e.g. Level!) are bonuses, never the chapter gate —
+	# walk back to the last normal song so progression still keys on Beethoven.
+	for i in range(list.size() - 1, -1, -1):
+		var sid := String(list[i])
+		if not CLEAR_REWARD_SONGS.has(sid):
+			return sid
+	return ""
 
 func is_chapter_unlocked(idx: int) -> bool:
 	if idx <= 0 or idx >= CHAPTERS.size():
@@ -172,6 +183,17 @@ func is_chapter_unlocked(idx: int) -> bool:
 		return true  # cannot gate on absent content
 	for d in ["EZ", "HD", "IN", "IM"]:
 		if rank_at_least(boss, d, "A"):
+			return true
+	return false
+
+## Whether a song may appear in song select. Clear-reward songs stay invisible
+## until the gate song has at least one recorded clear result.
+func is_song_visible(song_id: String) -> bool:
+	if not CLEAR_REWARD_SONGS.has(song_id):
+		return true
+	var gate: String = CLEAR_REWARD_SONGS[song_id]
+	for d in ["EZ", "HD", "IN", "IM", "AT"]:
+		if get_best_rank(gate, d) != "":
 			return true
 	return false
 
