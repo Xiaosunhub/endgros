@@ -47,6 +47,19 @@ const ZH := {
 	"Downloaded %d. Errors: %s": "已下载 %d 个。错误：%s",
 	"[%d/%d] %s": "[%d/%d] %s",
 
+	# ---------- Debug ----------
+	"DEBUG": "DEBUG",
+	"DEBUG  MODE": "调 试 模 式",
+	"Development tools. UNLOCK writes rank A records for every song and difficulty,\nwhich opens all chapters, hidden songs and locked difficulties. CLEAR restores the locks.":
+		"开发工具。解锁会为每首歌的每个难度写入 A 评级，\n从而开放全部章节、隐藏曲与锁定难度。清除则恢复锁定。",
+	"UNLOCK  EVERYTHING": "解 锁 全 部 内 容",
+	"CLEAR  ALL  RECORDS": "清 除 全 部 记 录",
+	"Songs: %d      Rank records: %d": "歌曲：%d      评级记录：%d",
+	"UNLOCKED: %d records over %d songs. All chapters, hidden songs and difficulties are open.":
+		"已解锁 %d 条记录（共 %d 首歌）。所有章节、隐藏曲与难度全部开放。",
+	"CLEARED: %d records removed. Chapters and hidden songs are locked again.":
+		"已清除 %d 条记录。章节与隐藏曲恢复锁定。",
+
 	# ---------- Settings ----------
 	"S E T T I N G S": "设 置",
 	"Changes apply immediately and are saved automatically": "更改立即生效并自动保存",

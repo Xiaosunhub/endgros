@@ -12,6 +12,9 @@ var lib_panel: Control
 var status_label: Label
 var url_edit: LineEdit
 var title_label: Label
+var debug_panel: Control
+var dbg_info: Label
+var dbg_status: Label
 var _glitch_cd := 2.0
 var _glitch_flash := 0.0
 var _t := 0.0
@@ -101,7 +104,15 @@ func _ready() -> void:
 	ver.add_theme_color_override("font_color", Color(0.45, 0.55, 0.75))
 	add_child(ver)
 
+	# Developer debug window entry (bottom-right, unobtrusive).
+	var dbg := UiKit.menu_button(I18n.t("DEBUG"), _on_debug, 16)
+	dbg.position = Vector2(get_viewport_rect().size.x - 440.0,
+			get_viewport_rect().size.y - 50.0)
+	dbg.size = Vector2(120, 44)
+	add_child(dbg)
+
 	_build_library_panel()
+	_build_debug_panel()
 	_add_scanlines()
 	UiKit.fade_in(self, 0.4)
 
@@ -201,6 +212,103 @@ func _build_library_panel() -> void:
 	status_label.add_theme_font_size_override("font_size", 22)
 	status_label.add_theme_color_override("font_color", Color(0.55, 1.0, 0.75))
 	lib_panel.add_child(status_label)
+
+func _build_debug_panel() -> void:
+	debug_panel = Control.new()
+	debug_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	debug_panel.visible = false
+	add_child(debug_panel)
+
+	var dim := ColorRect.new()
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.05, 0.0, 0.02, 0.96)
+	debug_panel.add_child(dim)
+
+	var head := UiKit.title_label(I18n.t("DEBUG  MODE"), 46, Color(1.0, 0.8, 0.35))
+	head.position = Vector2(130, 110)
+	debug_panel.add_child(head)
+
+	var info := Label.new()
+	info.text = I18n.t("Development tools. UNLOCK writes rank A records for every song and difficulty,\nwhich opens all chapters, hidden songs and locked difficulties. CLEAR restores the locks.")
+	info.position = Vector2(132, 190)
+	info.add_theme_font_size_override("font_size", 20)
+	info.add_theme_color_override("font_color", Color(0.75, 0.65, 0.45))
+	debug_panel.add_child(info)
+
+	dbg_info = Label.new()
+	dbg_info.position = Vector2(132, 268)
+	dbg_info.add_theme_font_size_override("font_size", 22)
+	dbg_info.add_theme_color_override("font_color", Color(0.6, 0.7, 0.9))
+	debug_panel.add_child(dbg_info)
+
+	var b_unlock := UiKit.menu_button(I18n.t("UNLOCK  EVERYTHING"), _on_unlock_all, 24)
+	b_unlock.position = Vector2(132, 340)
+	b_unlock.size = Vector2(420, 58)
+	debug_panel.add_child(b_unlock)
+
+	var b_clear := UiKit.menu_button(I18n.t("CLEAR  ALL  RECORDS"), _on_clear_records, 24)
+	b_clear.position = Vector2(132, 414)
+	b_clear.size = Vector2(420, 58)
+	debug_panel.add_child(b_clear)
+
+	var b_back := UiKit.menu_button(I18n.t("◀  Back"), _on_debug_back, 24)
+	b_back.position = Vector2(132, 488)
+	b_back.size = Vector2(200, 54)
+	debug_panel.add_child(b_back)
+
+	dbg_status = Label.new()
+	dbg_status.position = Vector2(132, 570)
+	dbg_status.size = Vector2(1100, 120)
+	dbg_status.add_theme_font_size_override("font_size", 22)
+	dbg_status.add_theme_color_override("font_color", Color(0.55, 1.0, 0.75))
+	debug_panel.add_child(dbg_status)
+
+func _on_debug() -> void:
+	SongLibrary.rescan()
+	_refresh_debug_info()
+	dbg_status.text = ""
+	debug_panel.visible = true
+	UiKit.fade_in(debug_panel, 0.25)
+
+func _on_debug_back() -> void:
+	debug_panel.visible = false
+
+func _count_rank_records() -> int:
+	var rec := 0
+	for k in GameConfig.settings.keys():
+		var ks := String(k)
+		if ks.begins_with("best_") and not ks.ends_with("_score"):
+			rec += 1
+	return rec
+
+func _refresh_debug_info() -> void:
+	var songs := SongLibrary.all_songs().size()
+	dbg_info.text = I18n.t("Songs: %d      Rank records: %d") % [songs, _count_rank_records()]
+
+func _on_unlock_all() -> void:
+	SongLibrary.rescan()
+	var songs := SongLibrary.all_songs()
+	var n := 0
+	for s in songs:
+		var sid := String(s.get("id", ""))
+		if sid == "":
+			continue
+		for d in ["EZ", "HD", "IN", "IM", "AT"]:
+			GameConfig.record_result(sid, d, "A", 900000)
+			n += 1
+	_refresh_debug_info()
+	dbg_status.text = I18n.t("UNLOCKED: %d records over %d songs. All chapters, hidden songs and difficulties are open.") % [n, songs.size()]
+
+func _on_clear_records() -> void:
+	var keys := []
+	for k in GameConfig.settings.keys():
+		if String(k).begins_with("best_"):
+			keys.append(k)
+	for k in keys:
+		GameConfig.settings.erase(k)
+	GameConfig.save_settings()
+	_refresh_debug_info()
+	dbg_status.text = I18n.t("CLEARED: %d records removed. Chapters and hidden songs are locked again.") % keys.size()
 
 func _on_play() -> void:
 	get_parent().show_select()
