@@ -20,6 +20,10 @@ tools/_beethoven_music.ogg
 # 制谱器导出中间产物
 charts_builder/.godot/
 
+# 新曲音频提取临时目录（源视频在外部，包已封 audio.ogg）
+tools/_e2_audio/
+tools/_level_audio/
+
 # WorkBuddy 内部笔记/会话数据（非项目交付内容）
 .workbuddy/
 
