@@ -3,7 +3,8 @@ extends Node
 ## - discovered by SongLibrary, 5 difficulties EZ7/HD13/IN18/Im22/AT27
 ## - chart notes stay inside the ten trackless cells, all four note types used
 ## - difficulty ladder strictly increases in note count
-## - listed in chapter 3 BEFORE rush_e (so ch3 boss / unlock chain unchanged)
+## - listed in chapter 3 AFTER rush_e as the chapter boss
+## - ch3 boss (and therefore the ch4 unlock gate) is now rush_e2
 ## - never leaks into FREE PLAY
 
 var logf: FileAccess
@@ -24,10 +25,29 @@ func _ready() -> void:
 
 	# --- chapter wiring ---
 	check(GameConfig.chapter_index_for_song("rush_e2") == 2, "rush_e2 in chapter 3")
-	check(GameConfig.chapter_boss_id(2) == "rush_e", "ch3 boss still rush_e")
+	check(GameConfig.chapter_boss_id(2) == "rush_e2", "ch3 boss is rush_e2")
 	check(GameConfig.is_song_visible("rush_e2"), "rush_e2 always visible")
 
 	SongLibrary.rescan()
+	# ch4 unlock must now key on rush_e2 (ch3 boss), not rush_e.
+	# Snapshot / restore rush_e2 records so other tests are unaffected.
+	var saved: Dictionary = {}
+	for d in ["EZ", "HD", "IN", "IM", "AT"]:
+		var k := "best_rush_e2_%s" % d
+		saved[k] = GameConfig.settings.get(k, null)
+		saved[k + "_score"] = GameConfig.settings.get(k + "_score", null)
+		GameConfig.settings.erase(k)
+		GameConfig.settings.erase(k + "_score")
+	var before := GameConfig.is_chapter_unlocked(3)
+	GameConfig.record_result("rush_e2", "EZ", "A", 900000)
+	var after := GameConfig.is_chapter_unlocked(3)
+	check(not before and after, "ch4 unlock keys on rush_e2 reaching A")
+	for k in saved.keys():
+		if saved[k] == null:
+			GameConfig.settings.erase(k)
+		else:
+			GameConfig.settings[k] = saved[k]
+
 	var found := false
 	var counts := []
 	var pack_path := "res://packs/rush_e2.endmsc"

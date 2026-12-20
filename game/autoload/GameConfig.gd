@@ -130,7 +130,7 @@ func is_diff_unlocked(song_id: String, diff_name: String) -> bool:
 const CHAPTERS := [
 	{"id": "ch1", "name": "CHAPTER 1 · FIRST LIGHT", "songs": ["grrrls", "breakover"]},
 	{"id": "ch2", "name": "CHAPTER 2 · NIGHTFALL", "songs": ["beethoven", "level"]},
-	{"id": "ch3", "name": "CHAPTER 3 · AFTER DAWN", "songs": ["afterdawn", "rush_e2", "rush_e"]},
+	{"id": "ch3", "name": "CHAPTER 3 · AFTER DAWN", "songs": ["afterdawn", "rush_e", "rush_e2"]},
 	{"id": "ch4", "name": "CHAPTER 4 · NEON STORM", "songs": ["neon_overdrive"]},
 	{"id": "ch5", "name": "CHAPTER 5 · CROSSFIRE", "songs": []},
 	{"id": "ch6", "name": "CHAPTER 6 · DEEP ECHO", "songs": []},
