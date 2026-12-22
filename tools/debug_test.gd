@@ -103,5 +103,27 @@ func _ready() -> void:
 	check(not GameConfig.is_diff_unlocked("grrrls", "IM"), "Im locked again after clear")
 
 	restore_bests(saved)
+
+	# --- title 10-tap debug entry logic ---
+	var st: Array = [0, 0]
+	var opened := false
+	for i in range(9):
+		if TitleScreen.title_tap_step(st, 1000 + i * 200):
+			opened = true
+	check(not opened, "debug not opened before 10 taps")
+	check(int(st[0]) == 9, "9 taps counted")
+	if TitleScreen.title_tap_step(st, 1000 + 9 * 200):
+		opened = true
+	check(opened, "debug opens on the 10th tap")
+	check(int(st[0]) == 0, "tap counter resets after opening")
+
+	# Tap timeout resets the counter.
+	var st2: Array = [0, 0]
+	for i in range(5):
+		TitleScreen.title_tap_step(st2, 5000 + i * 100)
+	check(int(st2[0]) == 5, "5 quick taps counted")
+	TitleScreen.title_tap_step(st2, 5000 + 5 * 100 + 3000)  # > 2500ms gap
+	check(int(st2[0]) == 1, "tap streak resets after timeout")
+
 	logln("debug_test failures=%d" % failures)
 	get_tree().quit()

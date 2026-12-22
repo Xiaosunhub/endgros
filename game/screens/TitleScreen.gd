@@ -15,6 +15,11 @@ var title_label: Label
 var debug_panel: Control
 var dbg_info: Label
 var dbg_status: Label
+## Debug entry: tap the ENDGROS title 10 times within the window below.
+## No visible button on purpose — the debug window stays hidden in normal play.
+var _tap_state: Array = [0, 0]  # [tap_count, last_tap_ms]
+const TITLE_TAP_WINDOW_MS := 2500
+const TITLE_TAP_NEEDED := 10
 var _glitch_cd := 2.0
 var _glitch_flash := 0.0
 var _t := 0.0
@@ -104,12 +109,10 @@ func _ready() -> void:
 	ver.add_theme_color_override("font_color", Color(0.45, 0.55, 0.75))
 	add_child(ver)
 
-	# Developer debug window entry (bottom-right, unobtrusive).
-	var dbg := UiKit.menu_button(I18n.t("DEBUG"), _on_debug, 16)
-	dbg.position = Vector2(get_viewport_rect().size.x - 440.0,
-			get_viewport_rect().size.y - 50.0)
-	dbg.size = Vector2(120, 44)
-	add_child(dbg)
+	# Debug window is opened by tapping the title 10 times (see _on_title_tap).
+	# Make the title itself receive mouse/touch input for that gesture.
+	title_label.mouse_filter = Control.MOUSE_FILTER_STOP
+	title_label.gui_input.connect(_on_title_gui_input)
 
 	_build_library_panel()
 	_build_debug_panel()
@@ -262,6 +265,32 @@ func _build_debug_panel() -> void:
 	dbg_status.add_theme_font_size_override("font_size", 22)
 	dbg_status.add_theme_color_override("font_color", Color(0.55, 1.0, 0.75))
 	debug_panel.add_child(dbg_status)
+
+## Pure tap-step logic, kept static so headless tests can call it directly.
+## state = [tap_count, last_tap_ms]; returns true exactly when the threshold
+## is reached (and resets the counter).
+static func title_tap_step(state: Array, now_ms: int) -> bool:
+	if now_ms - int(state[1]) > TITLE_TAP_WINDOW_MS:
+		state[0] = 0
+	state[1] = now_ms
+	state[0] = int(state[0]) + 1
+	if int(state[0]) >= TITLE_TAP_NEEDED:
+		state[0] = 0
+		return true
+	return false
+
+func _on_title_gui_input(event: InputEvent) -> void:
+	if not (event is InputEventMouseButton) and not (event is InputEventScreenTouch):
+		return
+	var pressed := false
+	if event is InputEventMouseButton:
+		pressed = event.pressed and event.button_index == MOUSE_BUTTON_LEFT
+	else:
+		pressed = event.pressed
+	if not pressed:
+		return
+	if title_tap_step(_tap_state, Time.get_ticks_msec()):
+		_on_debug()
 
 func _on_debug() -> void:
 	SongLibrary.rescan()
