@@ -52,6 +52,13 @@ var hold_beats := 1.0
 var diff_notes := {}          # "EZ" -> Array[Dictionary]
 var current_diff := "EZ"
 var undo_stack: Array[Dictionary] = []
+## Per-song visual fx (normalized ChartLoader fx dict). Loaded from the source
+## pack manifest when a song is selected; edited in the FX panel; written to
+## manifest["fx"] on export.
+var fx_spec: Dictionary = ChartLoader.normalize_fx({})
+var fx_panel: Control = null
+var fx_slider_labels := {}    # key -> Label showing the current value
+var fx_pickers := {}          # key ("n0","n1","n2","line","hit","grid") -> ColorPickerButton
 
 var song_id_edit: LineEdit
 var title_edit: LineEdit
@@ -202,6 +209,15 @@ func _build_ui() -> void:
 	status_label.add_theme_font_size_override("font_size", 14)
 	add_child(status_label)
 
+	# ---- FX editor toggle + panel (overlays the left rail when open)
+	var fx_btn := Button.new()
+	fx_btn.text = "FX  ✦"
+	fx_btn.position = Vector2(vw - 252, 8)
+	fx_btn.size = Vector2(112, 34)
+	fx_btn.pressed.connect(_toggle_fx_panel)
+	add_child(fx_btn)
+	_build_fx_panel(vw)
+
 	# ---- bottom transport
 	var bar_y := get_viewport_rect().size.y - 46.0
 	var rew := Button.new(); rew.text = "|<"
@@ -227,6 +243,154 @@ func _meta_row(label: String, x: float, y: float, def: String) -> LineEdit:
 	e.size = Vector2(210, 28)
 	add_child(e)
 	return e
+
+## ---------------- FX editor panel -------------------------------------------
+## Overlays the left rail while open. Edits the per-song fx dict that is
+## written to manifest["fx"] on export and consumed by the game renderers.
+
+func _toggle_fx_panel() -> void:
+	if fx_panel != null:
+		fx_panel.visible = not fx_panel.visible
+
+func _build_fx_panel(vw: float) -> void:
+	var vh := get_viewport_rect().size.y
+	fx_panel = Control.new()
+	fx_panel.visible = false
+	add_child(fx_panel)
+
+	var bg := ColorRect.new()
+	bg.color = Color(0.02, 0.03, 0.08, 0.94)
+	bg.position = Vector2(8, 52)
+	bg.size = Vector2(372, vh - 104)
+	fx_panel.add_child(bg)
+
+	var title := Label.new()
+	title.text = "SONG FX"
+	title.position = Vector2(24, 62)
+	title.add_theme_font_size_override("font_size", 18)
+	title.add_theme_color_override("font_color", Color(0.7, 0.95, 1.0))
+	fx_panel.add_child(title)
+
+	var y := 96.0
+	_add_label(Vector2(24, y), "BACKGROUND NEBULAE", 12); y += 20
+	for i in range(3):
+		var cb := ColorPickerButton.new()
+		cb.custom_minimum_size = Vector2(88, 26)
+		cb.position = Vector2(24 + i * 108, y)
+		cb.color = fx_spec["nebula"][i]
+		cb.color_changed.connect(_on_fx_color.bind("n%d" % i))
+		fx_panel.add_child(cb)
+		fx_pickers["n%d" % i] = cb
+	y += 40
+
+	for spec in [["line", "JUDGMENT LINE"], ["hit", "HIT FX TINT"], ["grid", "GRID"]]:
+		_add_label(Vector2(24, y), spec[1], 12); y += 20
+		var cb := ColorPickerButton.new()
+		cb.custom_minimum_size = Vector2(88, 26)
+		cb.position = Vector2(24, y)
+		cb.color = fx_spec[spec[0]]
+		cb.color_changed.connect(_on_fx_color.bind(spec[0]))
+		fx_panel.add_child(cb)
+		fx_pickers[spec[0]] = cb
+		y += 36
+
+	for spec in [["flash", "FLASH"], ["shake", "SHAKE"], ["stars", "STARS"], ["streaks", "STREAKS"]]:
+		_add_label(Vector2(24, y), spec[1], 12)
+		var vl := Label.new()
+		vl.position = Vector2(110, y)
+		vl.add_theme_font_size_override("font_size", 12)
+		vl.text = "%.2fx" % float(fx_spec[spec[0]])
+		fx_panel.add_child(vl)
+		fx_slider_labels[spec[0]] = vl
+		y += 18
+		var sl := HSlider.new()
+		sl.min_value = 0.0
+		sl.max_value = 2.0
+		sl.step = 0.05
+		sl.value = float(fx_spec[spec[0]])
+		sl.position = Vector2(24, y)
+		sl.size = Vector2(330, 16)
+		sl.value_changed.connect(_on_fx_slider.bind(spec[0]))
+		fx_panel.add_child(sl)
+		y += 26
+
+	y += 10
+	var reset := Button.new()
+	reset.text = "RESET DEFAULT"
+	reset.position = Vector2(24, y)
+	reset.size = Vector2(160, 30)
+	reset.pressed.connect(_on_fx_reset)
+	fx_panel.add_child(reset)
+
+func _on_fx_color(key: String, col: Color) -> void:
+	if key.begins_with("n"):
+		var idx := int(key.substr(1))
+		var neb: Array = fx_spec["nebula"]
+		neb[idx] = col
+	else:
+		fx_spec[key] = col
+
+func _on_fx_slider(key: String, v: float) -> void:
+	fx_spec[key] = v
+	var vl: Label = fx_slider_labels.get(key, null)
+	if vl != null:
+		vl.text = "%.2fx" % v
+
+func _on_fx_reset() -> void:
+	fx_spec = ChartLoader.normalize_fx({})
+	_sync_fx_controls()
+
+func _sync_fx_controls() -> void:
+	for i in range(3):
+		var cb: ColorPickerButton = fx_pickers.get("n%d" % i, null)
+		if cb != null:
+			cb.color = fx_spec["nebula"][i]
+	for k in ["line", "hit", "grid"]:
+		var cb2: ColorPickerButton = fx_pickers.get(k, null)
+		if cb2 != null:
+			cb2.color = fx_spec[k]
+	for k in ["flash", "shake", "stars", "streaks"]:
+		var vl: Label = fx_slider_labels.get(k, null)
+		if vl != null:
+			vl.text = "%.2fx" % float(fx_spec[k])
+
+## Live FX preview: a mini backdrop (nebulae + grid + judgment line) drawn in
+## the lower part of the FX panel, so color choices read as they will in-game.
+func _draw_fx_preview(panel_rect: Rect2) -> void:
+	var pr := Rect2(panel_rect.position.x + 16.0, panel_rect.end.y - 190.0,
+			panel_rect.size.x - 32.0, 170.0)
+	draw_rect(pr, Color(0.008, 0.014, 0.042))
+	var prev := Color(0.7, 0.8, 1.0, 0.6)
+	draw_string(get_theme_default_font(),
+			Vector2(pr.position.x + 6.0, pr.position.y + 14.0),
+			"PREVIEW", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, prev)
+	# nebulae
+	var positions := [Vector2(0.22, 0.32), Vector2(0.78, 0.62), Vector2(0.5, 0.95)]
+	for i in range(3):
+		var c: Color = fx_spec["nebula"][i]
+		var pc := Vector2(pr.position.x + positions[i].x * pr.size.x,
+				pr.position.y + positions[i].y * pr.size.y)
+		for k in range(4):
+			var rr := (30.0 + float(k) * 22.0) * (pr.size.x / 340.0)
+			draw_circle(pc, rr, Color(c.r, c.g, c.b, 0.05))
+	# grid
+	var gcol: Color = fx_spec["grid"]
+	for gy in range(6):
+		var yy := pr.position.y + 20.0 + float(gy) * 26.0
+		if yy > pr.end.y:
+			break
+		draw_line(Vector2(pr.position.x, yy), Vector2(pr.end.x, yy),
+				Color(gcol.r, gcol.g, gcol.b, 0.07), 1.0)
+	for gx in range(9):
+		var xx := pr.position.x + float(gx) * pr.size.x / 8.0
+		draw_line(Vector2(xx, pr.position.y), Vector2(xx, pr.end.y),
+				Color(gcol.r, gcol.g, gcol.b, 0.05), 1.0)
+	# judgment line
+	var lcol: Color = fx_spec["line"]
+	var ly := pr.position.y + pr.size.y * 0.72
+	draw_rect(Rect2(pr.position.x, ly - 9.0, pr.size.x, 18.0),
+			Color(lcol.r, lcol.g, lcol.b, 0.10))
+	draw_rect(Rect2(pr.position.x, ly - 1.5, pr.size.x, 3.0), lcol)
 
 func _add_label(pos: Vector2, text: String, size: int) -> void:
 	var l := Label.new()
@@ -281,6 +445,8 @@ func _on_audio_file_selected(path: String) -> void:
 	imported_audio_name = path.get_file()
 	song_idx = -1
 	_reset_notes()
+	fx_spec = ChartLoader.normalize_fx({})
+	_sync_fx_controls()
 	audio_player.stop()
 	playing = false
 	audio_player.stream = stream
@@ -313,6 +479,8 @@ func _select_song(step: int) -> void:
 	artist_edit.text = String(m.get("artist", ""))
 	song_id_edit.text = String(m.get("id", "song")) + "_edit"
 	bpm = float(m.get("bpm", 120.0))
+	fx_spec = ChartLoader.normalize_fx(m.get("fx", {}))
+	_sync_fx_controls()
 	_refresh_labels()
 
 func _pack_manifest(s: Dictionary) -> Dictionary:
@@ -551,6 +719,9 @@ func _draw() -> void:
 	draw_string(font, Vector2(fr.position.x, y_line - 8),
 			"SNAP 1/%d   %s" % [snap_div, TYPE_NAMES[note_type]],
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 14, TYPE_COLORS[note_type])
+	# FX panel live preview
+	if fx_panel != null and fx_panel.visible:
+		_draw_fx_preview(Rect2(8, 52, 364, vp.y - 104))
 
 func _draw_note(n: Dictionary, fr: Rect2) -> void:
 	var design_x := float(n.get("x", _x_of_cell(int(n.get("lane", 0)))))
@@ -667,6 +838,7 @@ func _on_export() -> void:
 		"id": song_id, "title": title_edit.text, "artist": artist_edit.text,
 		"bpm": bpm, "audio": audio_rel, "preview": int(_beat_ms() * 32.0),
 		"art": art, "difficulties": diffs,
+		"fx": ChartLoader.fx_to_json(fx_spec),
 	}
 	var checksums := {}
 	for rel in files.keys():
