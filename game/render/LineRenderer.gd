@@ -131,20 +131,23 @@ func _draw_bar(alpha: float, mod: Color) -> void:
 		draw_rect(Rect2(x - 4.0, -4.0, 8.0, 8.0),
 				Color(pulse_col.r, pulse_col.g, pulse_col.b, a2))
 
-	# Note-capsule style: the line itself is a row of note sprites.
+	# Note-capsule style: the line is a row of DISCRETE note sprites with
+	# clear gaps between them, drifting slowly along the line.
 	if line_style == 1 and _note_tex != null:
 		var th := _note_tex.get_height()
 		var tw := _note_tex.get_width()
 		var h := 28.0
 		var s := h / maxf(float(th), 1.0)
 		var w := float(tw) * s
-		var n := int(ceil(line_len / maxf(w, 1.0))) + 1
+		var gap := w * 0.55          # clear space between individual notes
+		var pitch := w + gap
+		var n := int(ceil(line_len / maxf(pitch, 1.0))) + 2
 		var col := Color(line_col.r * mod.r, line_col.g * mod.g,
 				line_col.b * mod.b, alpha)
-		var x0 := -line_len * 0.5 + fmod(t * 60.0, w) - w
+		var x0 := -line_len * 0.5 + fmod(t * 60.0, pitch) - pitch
 		for i in range(n):
 			draw_texture_rect(_note_tex,
-					Rect2(x0 + float(i) * w, -h * 0.5, w, h), false, col)
+					Rect2(x0 + float(i) * pitch, -h * 0.5, w, h), false, col)
 		return
 
 	if line_texture != null:
