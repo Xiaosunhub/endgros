@@ -258,6 +258,8 @@ func _ready() -> void:
 	notes_renderer.setup(chart, tracks, textures)
 	notes_renderer.note_speed = float(GameConfig.get_value("note_speed", 1.0))
 	line_renderer.setup(tracks, textures.get("judgment_line", null) as Texture2D)
+	# Note-capsule judgment line style (fx line_style==1) uses the pack's art.
+	line_renderer.set_note_texture(textures.get("line_note", null) as Texture2D)
 	# Decorative fake judgment lines: intro / middle / outro sweeps. They live
 	# only in the renderer's transient list, never in `tracks`, so judging,
 	# key cells and judge rings are untouched.
