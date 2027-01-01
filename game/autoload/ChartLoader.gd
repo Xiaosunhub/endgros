@@ -165,6 +165,7 @@ static func normalize_fx(fx_v: Variant) -> Dictionary:
 		"hit": Color(1, 1, 1),
 		"grid": Color(0.25, 0.6, 1.0),
 		"flash": 1.0, "shake": 1.0, "stars": 1.0, "streaks": 1.0,
+		"line_style": 0,
 	}
 	if not (fx_v is Dictionary):
 		return out
@@ -184,6 +185,12 @@ static func normalize_fx(fx_v: Variant) -> Dictionary:
 			out[k] = clampf(float(v), 0.0, 2.0)
 		elif v is String and (v as String).is_valid_float():
 			out[k] = clampf((v as String).to_float(), 0.0, 2.0)
+	# Judgment line style: 0 = stock bar, 1 = row of note capsules.
+	var ls: Variant = f.get("line_style", 0)
+	if ls is float or ls is int:
+		out["line_style"] = clampi(int(ls), 0, 1)
+	elif ls is String and (ls as String).is_valid_int():
+		out["line_style"] = clampi((ls as String).to_int(), 0, 1)
 	return out
 
 ## Accepts [r,g,b(,a)] arrays, {r,g,b(,a)} dicts and Color objects.
@@ -221,4 +228,5 @@ static func fx_to_json(fx: Dictionary) -> Dictionary:
 		"shake": float(fx.get("shake", 1.0)),
 		"stars": float(fx.get("stars", 1.0)),
 		"streaks": float(fx.get("streaks", 1.0)),
+		"line_style": int(fx.get("line_style", 0)),
 	}
