@@ -8,8 +8,22 @@ var flash_amount: float = 0.0
 var aberration: float = 0.0
 var shake_amount: float = 0.0
 var camera_offset: Vector2 = Vector2.ZERO
+# --- per-song fx (defaults keep stock behaviour) ---
+var flash_mult := 1.0
+var shake_mult := 1.0
+var hit_tint := Color(1, 1, 1)
+
+func apply_fx(fx: Dictionary) -> void:
+	flash_mult = float(fx.get("flash", 1.0))
+	shake_mult = float(fx.get("shake", 1.0))
+	hit_tint = fx.get("hit", Color(1, 1, 1))
 
 func spawn_hit(pos: Vector2, grade: int, color: Color, combo: int = 0) -> void:
+	# Per-song tint (hit fx color): white keeps the stock palette.
+	if hit_tint.r != 1.0 or hit_tint.g != 1.0 or hit_tint.b != 1.0:
+		color = Color(clampf(color.r * hit_tint.r, 0.0, 1.0),
+				clampf(color.g * hit_tint.g, 0.0, 1.0),
+				clampf(color.b * hit_tint.b, 0.0, 1.0))
 	# v3.0 combo-tiered visuals: high combo tints the ring and adds an extra
 	# counter-rotating outer ring, so a long chain visibly "levels up".
 	var tier := 0
@@ -70,11 +84,11 @@ func spawn_combo(n: int) -> void:
 
 func flash(color: Color, amount: float) -> void:
 	flash_color = color
-	flash_amount = maxf(flash_amount, amount)
-	aberration = maxf(aberration, amount * 3.0)
+	flash_amount = maxf(flash_amount, amount * flash_mult)
+	aberration = maxf(aberration, amount * flash_mult * 3.0)
 
 func shake(amount: float) -> void:
-	shake_amount = maxf(shake_amount, amount)
+	shake_amount = maxf(shake_amount, amount * shake_mult)
 
 func now() -> float:
 	return float(Time.get_ticks_msec()) / 1000.0
