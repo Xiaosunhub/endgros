@@ -48,6 +48,20 @@ func _init() -> void:
 	var fx3: Dictionary = CL.normalize_fx({"line": Color(0.4, 0.5, 0.6)})
 	check("Color form", fx3["line"].is_equal_approx(Color(0.4, 0.5, 0.6)))
 
+	# 3b. line_style normalization
+	check("default line_style 0", int(CL.normalize_fx({})["line_style"]) == 0)
+	var fxl: Dictionary = CL.normalize_fx({"line_style": 1})
+	check("line_style 1", int(fxl["line_style"]) == 1)
+	var fxl2: Dictionary = CL.normalize_fx({"line_style": 7})
+	check("line_style clamped", int(fxl2["line_style"]) == 1)
+	var fxl3: Dictionary = CL.normalize_fx({"line_style": "1"})
+	check("line_style string form", int(fxl3["line_style"]) == 1)
+	var fxl4: Dictionary = CL.normalize_fx({"line_style": "bogus"})
+	check("line_style bad ignored", int(fxl4["line_style"]) == 0)
+	var jl: Dictionary = CL.fx_to_json(fxl)
+	check("line_style json roundtrip",
+			int(CL.normalize_fx(JSON.parse_string(JSON.stringify(jl)))["line_style"]) == 1)
+
 	# 4. malformed input tolerated
 	var fx4: Dictionary = CL.normalize_fx({"nebula": [[1, 0, 0], [0, 1, 0]], "flash": "x"})
 	check("short nebula ignored", fx4["nebula"].size() == 3)
@@ -88,6 +102,10 @@ func _init() -> void:
 	var lr: Node2D = load("res://game/render/LineRenderer.gd").new()
 	lr.apply_fx(fx)
 	check("line col applied", lr.line_col.is_equal_approx(Color(0.9, 0.2, 0.1)))
+	check("line_style default 0", int(lr.line_style) == 0)
+	lr.apply_fx(fxl)
+	check("note line style set", int(lr.line_style) == 1)
+	lr.set_note_texture(null)
 	lr.apply_fx(CL.normalize_fx({}))
 	check("stock line keeps cyan glow",
 			lr._glow_col.is_equal_approx(Color(0.15, 0.65, 1.0)))
