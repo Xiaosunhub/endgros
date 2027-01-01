@@ -11,6 +11,17 @@ var line_texture: Texture2D = null
 var shader_mat: ShaderMaterial
 ## v3.0: hit flashes that travel along the line at the struck position.
 var _hits: Array[Dictionary] = []  # {pos, born, color}
+# --- per-song fx: judgment line tint (white = stock) ---
+var line_col := Color(1, 1, 1)
+var _glow_col := Color(0.15, 0.65, 1.0)
+
+func apply_fx(fx: Dictionary) -> void:
+	line_col = fx.get("line", Color(1, 1, 1))
+	# Stock white line keeps the cyan aura; a tinted line shifts the aura too.
+	if line_col.is_equal_approx(Color(1, 1, 1)):
+		_glow_col = Color(0.15, 0.65, 1.0)
+	else:
+		_glow_col = Color(0.15, 0.65, 1.0).lerp(line_col, 0.75)
 
 ## Trigger a bright, expanding notch at the given world position on the line.
 func pulse(pos: Vector2, color: Color) -> void:
@@ -94,22 +105,27 @@ func _draw_bar(alpha: float, mod: Color) -> void:
 	var line_len := get_viewport_rect().size.x * 2.5
 	var t := now_ms * 0.001
 
-	# Soft cyan aura underneath the white core.
+	# Soft aura underneath the line core (per-song glow color).
 	for k in range(4):
 		var hh := 10.0 + float(k) * 9.0
 		var a := 0.042 * (1.0 - float(k) * 0.2) * alpha
 		draw_rect(Rect2(-line_len * 0.5, -hh, line_len, hh * 2.0),
-				Color(0.15, 0.65, 1.0, a))
+				Color(_glow_col.r, _glow_col.g, _glow_col.b, a))
 
 	# Energy pulses travelling along the line (rects: draw_circle is slow).
 	var slot := line_len / 9.0
+	var pulse_col := Color(0.55, 0.92, 1.0).lerp(line_col, 0.6)
 	for i in range(9):
 		var x := fmod(t * 420.0 + float(i) * slot, line_len) - line_len * 0.5
 		var a2 := (0.22 + 0.24 * sin(t * 4.0 + float(i))) * alpha
-		draw_rect(Rect2(x - 4.0, -4.0, 8.0, 8.0), Color(0.55, 0.92, 1.0, a2))
+		draw_rect(Rect2(x - 4.0, -4.0, 8.0, 8.0),
+				Color(pulse_col.r, pulse_col.g, pulse_col.b, a2))
 
 	if line_texture != null:
-		draw_texture_rect(line_texture, Rect2(-line_len * 0.5, -12.0, line_len, 24.0), false, Color(mod.r, mod.g, mod.b, alpha))
+		draw_texture_rect(line_texture, Rect2(-line_len * 0.5, -12.0, line_len, 24.0), false,
+				Color(line_col.r * mod.r, line_col.g * mod.g, line_col.b * mod.b, alpha))
 	else:
-		draw_rect(Rect2(-line_len * 0.5, -2.0, line_len, 4.0), Color(1.0, 1.0, 1.0, alpha))
-		draw_rect(Rect2(-line_len * 0.5, -7.0, line_len, 14.0), Color(1.0, 1.0, 1.0, alpha * 0.12))
+		draw_rect(Rect2(-line_len * 0.5, -2.0, line_len, 4.0),
+				Color(line_col.r, line_col.g, line_col.b, alpha))
+		draw_rect(Rect2(-line_len * 0.5, -7.0, line_len, 14.0),
+				Color(line_col.r, line_col.g, line_col.b, alpha * 0.12))
