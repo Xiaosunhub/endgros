@@ -19,6 +19,11 @@ var _streaks: Array[Dictionary] = []
 var _nebulae: Array[Dictionary] = []
 var _nebula_tex: ImageTexture
 var _grad_tex: GradientTexture2D
+# --- per-song fx (all default to the stock visuals) ---
+var grid_col := Color(0.25, 0.6, 1.0)
+var star_mult := 1.0
+var streak_mult := 1.0
+var _fx_pending: Dictionary = {}
 
 ## Diagnostics: CPU time spent in _draw since last read.
 var perf_draw_us := 0.0
@@ -53,6 +58,20 @@ func _ready() -> void:
 	]
 	_nebula_tex = _bake_nebula()
 	_grad_tex = _bake_gradient()
+	if not _fx_pending.is_empty():
+		apply_fx(_fx_pending)
+
+## Per-song fx spec (normalized by ChartLoader.normalize_fx). Call before or
+## after _ready — a call before _ready is deferred until nebulae exist.
+func apply_fx(fx: Dictionary) -> void:
+	_fx_pending = fx
+	var neb: Array = fx.get("nebula", [])
+	for i in range(mini(neb.size(), _nebulae.size())):
+		var c: Color = neb[i]
+		_nebulae[i]["col"] = Color(c.r, c.g, c.b)
+	grid_col = fx.get("grid", Color(0.25, 0.6, 1.0))
+	star_mult = float(fx.get("stars", 1.0))
+	streak_mult = float(fx.get("streaks", 1.0))
 
 ## Bake one white radial-gradient sprite (128x128); nebulae tint it via
 ## modulate. Replaces 5 stacked low-alpha discs per nebula per frame.
@@ -135,17 +154,19 @@ func _draw() -> void:
 		if y > h:
 			break
 		var a := gl * (0.7 + 0.3 * sin(t * 0.8 + i * 0.5))
-		draw_line(Vector2(0, y), Vector2(w, y), Color(0.25, 0.6, 1.0, a), 1.0)
+		draw_line(Vector2(0, y), Vector2(w, y), Color(grid_col.r, grid_col.g, grid_col.b, a), 1.0)
+	var grid_col2 := grid_col.lerp(Color(1, 1, 1), 0.3)
 	for i in range(int(w / 72.0) + 2):
 		var x := i * 72.0
 		var a := gl * 0.8 * (0.7 + 0.3 * sin(t * 0.6 + i * 0.6))
-		draw_line(Vector2(x, 0), Vector2(x, h), Color(0.62, 0.36, 1.0, a), 1.0)
+		draw_line(Vector2(x, 0), Vector2(x, h), Color(grid_col2.r, grid_col2.g, grid_col2.b, a), 1.0)
 
 	# Horizon glow band adds depth behind the play field.
 	var hy := h * (0.62 + 0.015 * sin(t * 0.4))
 	for k in range(7):
 		var a := 0.016 * (1.0 - float(k) / 7.0)
-		draw_rect(Rect2(0, hy - 60.0 + float(k) * 18.0, w, 18.0), Color(0.1, 0.55, 1.0, a))
+		draw_rect(Rect2(0, hy - 60.0 + float(k) * 18.0, w, 18.0),
+				Color(grid_col.r, grid_col.g, grid_col.b, a))
 
 	perf_grid_us += float(Time.get_ticks_usec() - _s1)
 	var _s2 := Time.get_ticks_usec()
@@ -157,7 +178,7 @@ func _draw() -> void:
 		var sxy := _star_xy[i]
 		var sx := sxy.x * w
 		var sy := fmod(sxy.y * h - t * _star_speed[i] * 8.0 + h * 4.0, h)
-		var tw := 0.2 + 0.4 * (0.5 + 0.5 * sin(t * 2.2 + _star_phase[i]))
+		var tw := (0.2 + 0.4 * (0.5 + 0.5 * sin(t * 2.2 + _star_phase[i]))) * star_mult
 		var sr := _star_size[i]
 		draw_rect(Rect2(sx - sr, sy - sr, sr * 2.0, sr * 2.0),
 				Color(0.82, 0.92, 1.0, tw))
@@ -173,7 +194,7 @@ func _draw() -> void:
 		var len := float(s["len"])
 		var dy := len * 0.28
 		var c: Color = s["col"]
-		var a := float(s["alpha"]) * (0.6 + 0.4 * sin(t * 1.4 + float(s["phase"])))
+		var a := float(s["alpha"]) * (0.6 + 0.4 * sin(t * 1.4 + float(s["phase"]))) * streak_mult
 		draw_line(Vector2(x - len, y + dy), Vector2(x, y), Color(c.r, c.g, c.b, a * 0.32), 4.5, true)
 		draw_line(Vector2(x - len, y + dy), Vector2(x, y), Color(c.r, c.g, c.b, a), 1.4, true)
 
