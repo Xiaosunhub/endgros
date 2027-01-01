@@ -12,6 +12,8 @@ var chart: EndChart
 var tracks: Array[LineTrack] = []
 var judge: EndJudge
 var loaded_pack: Dictionary = {}
+## Per-song visual fx from manifest["fx"], normalized by ChartLoader.
+var fx_spec: Dictionary = {}
 
 var audio: AudioStreamPlayer
 var notes_renderer: NotesRenderer
@@ -95,6 +97,10 @@ func setup(pack: Dictionary, diff: String, preloaded: Dictionary = {}) -> void:
 	if not bool(loaded_pack.get("ok", false)):
 		push_error("Failed to load pack: %s" % String(loaded_pack.get("error", "")))
 		return
+	var mf: Dictionary = loaded_pack.get("manifest", {})
+	fx_spec = ChartLoader.normalize_fx(mf.get("fx", {}))
+	if is_inside_tree():
+		_apply_fx()
 	var data: Dictionary = loaded_pack["charts"].get(diff, {})
 	chart = EndChart.from_dict(data)
 	# Judgment-line motion: build keyframed tracks from chart.line_events;
@@ -190,6 +196,18 @@ func _update_line_follow(delta: float) -> void:
 func _exit_tree() -> void:
 	LineTrack.follow_offset = Vector2.ZERO
 
+## Push the per-song fx spec into the renderers (backdrop palette, hit fx,
+## judgment-line tint). Safe to call any time after the nodes exist.
+func _apply_fx() -> void:
+	if fx_spec.is_empty():
+		return
+	if backdrop != null:
+		backdrop.apply_fx(fx_spec)
+	if effects != null:
+		effects.apply_fx(fx_spec)
+	if line_renderer != null:
+		line_renderer.apply_fx(fx_spec)
+
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -226,6 +244,7 @@ func _ready() -> void:
 	effects = EffectLayer.new()
 	effects.z_index = 0
 	add_child(effects)
+	_apply_fx()
 
 	if chart == null:
 		return
