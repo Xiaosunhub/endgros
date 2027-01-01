@@ -14,14 +14,24 @@ var _hits: Array[Dictionary] = []  # {pos, born, color}
 # --- per-song fx: judgment line tint (white = stock) ---
 var line_col := Color(1, 1, 1)
 var _glow_col := Color(0.15, 0.65, 1.0)
+# Line style: 0 = stock bar (white core / line texture), 1 = row of note
+# capsules (uses the pack's line_note art via set_note_texture).
+var line_style := 0
+var _note_tex: Texture2D = null
 
 func apply_fx(fx: Dictionary) -> void:
 	line_col = fx.get("line", Color(1, 1, 1))
+	line_style = int(fx.get("line_style", 0))
 	# Stock white line keeps the cyan aura; a tinted line shifts the aura too.
 	if line_col.is_equal_approx(Color(1, 1, 1)):
 		_glow_col = Color(0.15, 0.65, 1.0)
 	else:
 		_glow_col = Color(0.15, 0.65, 1.0).lerp(line_col, 0.75)
+
+## Texture used when line_style == 1 (pack "line_note" art). Without it the
+## line falls back to the stock bar.
+func set_note_texture(tex: Texture2D) -> void:
+	_note_tex = tex
 
 ## Trigger a bright, expanding notch at the given world position on the line.
 func pulse(pos: Vector2, color: Color) -> void:
@@ -120,6 +130,22 @@ func _draw_bar(alpha: float, mod: Color) -> void:
 		var a2 := (0.22 + 0.24 * sin(t * 4.0 + float(i))) * alpha
 		draw_rect(Rect2(x - 4.0, -4.0, 8.0, 8.0),
 				Color(pulse_col.r, pulse_col.g, pulse_col.b, a2))
+
+	# Note-capsule style: the line itself is a row of note sprites.
+	if line_style == 1 and _note_tex != null:
+		var th := _note_tex.get_height()
+		var tw := _note_tex.get_width()
+		var h := 28.0
+		var s := h / maxf(float(th), 1.0)
+		var w := float(tw) * s
+		var n := int(ceil(line_len / maxf(w, 1.0))) + 1
+		var col := Color(line_col.r * mod.r, line_col.g * mod.g,
+				line_col.b * mod.b, alpha)
+		var x0 := -line_len * 0.5 + fmod(t * 60.0, w) - w
+		for i in range(n):
+			draw_texture_rect(_note_tex,
+					Rect2(x0 + float(i) * w, -h * 0.5, w, h), false, col)
+		return
 
 	if line_texture != null:
 		draw_texture_rect(line_texture, Rect2(-line_len * 0.5, -12.0, line_len, 24.0), false,
