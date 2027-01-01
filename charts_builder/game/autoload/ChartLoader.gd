@@ -147,3 +147,78 @@ func load_audio(path: String) -> AudioStream:
 	if stream == null:
 		stream = ResourceLoader.load(path, "AudioStream", ResourceLoader.CACHE_MODE_IGNORE) as AudioStream
 	return stream
+
+## ---------------------------------------------------------------------------
+## Per-song visual FX ("fx" block in manifest.json). Every key is optional;
+## a missing/malformed fx block yields the stock visuals, so old packs and
+## charts without any fx play exactly as before.
+
+const FX_DEFAULT_NEBULA := [
+	Color(0.05, 0.42, 1.0), Color(0.72, 0.16, 0.95), Color(1.0, 0.22, 0.55)]
+
+## Normalize a manifest "fx" value into a fully-populated Dictionary with
+## Color objects and clamped multipliers. Accepts {} / null / partial input.
+static func normalize_fx(fx_v: Variant) -> Dictionary:
+	var out := {
+		"nebula": FX_DEFAULT_NEBULA.duplicate(),
+		"line": Color(1, 1, 1),
+		"hit": Color(1, 1, 1),
+		"grid": Color(0.25, 0.6, 1.0),
+		"flash": 1.0, "shake": 1.0, "stars": 1.0, "streaks": 1.0,
+	}
+	if not (fx_v is Dictionary):
+		return out
+	var f: Dictionary = fx_v
+	var neb: Variant = f.get("nebula", null)
+	if neb is Array and (neb as Array).size() == 3:
+		var cols: Array = []
+		for i in range(3):
+			cols.append(_fx_color((neb as Array)[i], FX_DEFAULT_NEBULA[i]))
+		out["nebula"] = cols
+	out["line"] = _fx_color(f.get("line", null), out["line"])
+	out["hit"] = _fx_color(f.get("hit", null), out["hit"])
+	out["grid"] = _fx_color(f.get("grid", null), out["grid"])
+	for k in ["flash", "shake", "stars", "streaks"]:
+		var v: Variant = f.get(k, null)
+		if v is float or v is int:
+			out[k] = clampf(float(v), 0.0, 2.0)
+		elif v is String and (v as String).is_valid_float():
+			out[k] = clampf((v as String).to_float(), 0.0, 2.0)
+	return out
+
+## Accepts [r,g,b(,a)] arrays, {r,g,b(,a)} dicts and Color objects.
+static func _fx_color(v: Variant, def: Color) -> Color:
+	if v is Array and (v as Array).size() >= 3:
+		var a: Array = v
+		return Color(clampf(float(a[0]), 0.0, 1.0), clampf(float(a[1]), 0.0, 1.0),
+				clampf(float(a[2]), 0.0, 1.0),
+				clampf(float(a[3]), 0.0, 1.0) if (a as Array).size() > 3 else 1.0)
+	if v is Dictionary and v.has("r"):
+		return Color(clampf(float(v.get("r", 1.0)), 0.0, 1.0),
+				clampf(float(v.get("g", 1.0)), 0.0, 1.0),
+				clampf(float(v.get("b", 1.0)), 0.0, 1.0),
+				clampf(float(v.get("a", 1.0)), 0.0, 1.0))
+	if v is Color:
+		return v
+	return def
+
+## Serialize a normalized fx dict into compact JSON-ready arrays/dicts for
+## the manifest (nebula -> [[r,g,b]x3], colors -> [r,g,b]).
+static func fx_to_json(fx: Dictionary) -> Dictionary:
+	var neb := []
+	for c_v in fx.get("nebula", FX_DEFAULT_NEBULA):
+		var c: Color = c_v
+		neb.append([c.r, c.g, c.b])
+	var line: Color = fx.get("line", Color(1, 1, 1))
+	var hit: Color = fx.get("hit", Color(1, 1, 1))
+	var grid: Color = fx.get("grid", Color(0.25, 0.6, 1.0))
+	return {
+		"nebula": neb,
+		"line": [line.r, line.g, line.b],
+		"hit": [hit.r, hit.g, hit.b],
+		"grid": [grid.r, grid.g, grid.b],
+		"flash": float(fx.get("flash", 1.0)),
+		"shake": float(fx.get("shake", 1.0)),
+		"stars": float(fx.get("stars", 1.0)),
+		"streaks": float(fx.get("streaks", 1.0)),
+	}
