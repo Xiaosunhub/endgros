@@ -294,6 +294,16 @@ func _build_fx_panel(vw: float) -> void:
 		fx_pickers[spec[0]] = cb
 		y += 36
 
+	# Judgment line style: stock bar vs row of note capsules.
+	_add_label(Vector2(24, y), "LINE STYLE", 12); y += 20
+	var ls_btn := Button.new()
+	ls_btn.name = "FxLineStyle"
+	ls_btn.custom_minimum_size = Vector2(200, 26)
+	ls_btn.position = Vector2(24, y)
+	ls_btn.pressed.connect(_toggle_line_style)
+	fx_panel.add_child(ls_btn)
+	y += 34
+
 	for spec in [["flash", "FLASH"], ["shake", "SHAKE"], ["stars", "STARS"], ["streaks", "STREAKS"]]:
 		_add_label(Vector2(24, y), spec[1], 12)
 		var vl := Label.new()
@@ -336,6 +346,10 @@ func _on_fx_slider(key: String, v: float) -> void:
 	if vl != null:
 		vl.text = "%.2fx" % v
 
+func _toggle_line_style() -> void:
+	fx_spec["line_style"] = 1 - int(fx_spec.get("line_style", 0))
+	_sync_fx_controls()
+
 func _on_fx_reset() -> void:
 	fx_spec = ChartLoader.normalize_fx({})
 	_sync_fx_controls()
@@ -353,6 +367,10 @@ func _sync_fx_controls() -> void:
 		var vl: Label = fx_slider_labels.get(k, null)
 		if vl != null:
 			vl.text = "%.2fx" % float(fx_spec[k])
+	var ls_btn := fx_panel.find_child("FxLineStyle", true, false) as Button
+	if ls_btn != null:
+		ls_btn.text = "LINE: NOTES AS LINE" if int(fx_spec.get("line_style", 0)) == 1 \
+				else "LINE: STOCK BAR"
 
 ## Live FX preview: a mini backdrop (nebulae + grid + judgment line) drawn in
 ## the lower part of the FX panel, so color choices read as they will in-game.
@@ -390,7 +408,21 @@ func _draw_fx_preview(panel_rect: Rect2) -> void:
 	var ly := pr.position.y + pr.size.y * 0.72
 	draw_rect(Rect2(pr.position.x, ly - 9.0, pr.size.x, 18.0),
 			Color(lcol.r, lcol.g, lcol.b, 0.10))
-	draw_rect(Rect2(pr.position.x, ly - 1.5, pr.size.x, 3.0), lcol)
+	if int(fx_spec.get("line_style", 0)) == 1:
+		# note capsules standing in for the bar
+		var cw := 34.0
+		var i2 := 0
+		var xx2 := pr.position.x + 4.0
+		while xx2 < pr.end.x - 4.0:
+			var cap_a := 0.85 if i2 % 2 == 0 else 0.55
+			draw_rect(Rect2(xx2, ly - 6.0, cw - 6.0, 12.0),
+					Color(lcol.r, lcol.g, lcol.b, cap_a))
+			draw_rect(Rect2(xx2 - 3.0, ly - 7.0, 3.0, 14.0),
+					Color(lcol.r, lcol.g, lcol.b, cap_a * 0.8))
+			xx2 += cw
+			i2 += 1
+	else:
+		draw_rect(Rect2(pr.position.x, ly - 1.5, pr.size.x, 3.0), lcol)
 
 func _add_label(pos: Vector2, text: String, size: int) -> void:
 	var l := Label.new()
