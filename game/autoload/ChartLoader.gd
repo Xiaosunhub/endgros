@@ -185,12 +185,13 @@ static func normalize_fx(fx_v: Variant) -> Dictionary:
 			out[k] = clampf(float(v), 0.0, 2.0)
 		elif v is String and (v as String).is_valid_float():
 			out[k] = clampf((v as String).to_float(), 0.0, 2.0)
-	# Judgment line style: 0 = stock bar, 1 = row of note capsules.
+	# Judgment line style: 0 = stock bar, 1 = row of note capsules,
+	# 2 = single note at the center of the line.
 	var ls: Variant = f.get("line_style", 0)
 	if ls is float or ls is int:
-		out["line_style"] = clampi(int(ls), 0, 1)
+		out["line_style"] = clampi(int(ls), 0, 2)
 	elif ls is String and (ls as String).is_valid_int():
-		out["line_style"] = clampi((ls as String).to_int(), 0, 1)
+		out["line_style"] = clampi((ls as String).to_int(), 0, 2)
 	return out
 
 ## Accepts [r,g,b(,a)] arrays, {r,g,b(,a)} dicts and Color objects.
