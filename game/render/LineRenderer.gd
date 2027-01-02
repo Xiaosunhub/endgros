@@ -150,6 +150,22 @@ func _draw_bar(alpha: float, mod: Color) -> void:
 					Rect2(x0 + float(i) * pitch, -h * 0.5, w, h), false, col)
 		return
 
+	# Single-note style: the line is just ONE note at the center, gently
+	# pulsing; no bar is drawn at all.
+	if line_style == 2 and _note_tex != null:
+		var th2 := _note_tex.get_height()
+		var tw2 := _note_tex.get_width()
+		var h2 := 32.0
+		var s2 := h2 / maxf(float(th2), 1.0)
+		var w2 := float(tw2) * s2
+		var beat := 1.6 + 0.25 * sin(t * 3.4)
+		var col2 := Color(line_col.r * mod.r, line_col.g * mod.g,
+				line_col.b * mod.b, alpha * clampf(beat, 0.0, 1.0))
+		draw_texture_rect(_note_tex,
+				Rect2(-w2 * 0.5 * beat, -h2 * 0.5 * beat,
+						w2 * beat, h2 * beat), false, col2)
+		return
+
 	if line_texture != null:
 		draw_texture_rect(line_texture, Rect2(-line_len * 0.5, -12.0, line_len, 24.0), false,
 				Color(line_col.r * mod.r, line_col.g * mod.g, line_col.b * mod.b, alpha))
