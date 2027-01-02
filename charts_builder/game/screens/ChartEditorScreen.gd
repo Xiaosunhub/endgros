@@ -347,7 +347,7 @@ func _on_fx_slider(key: String, v: float) -> void:
 		vl.text = "%.2fx" % v
 
 func _toggle_line_style() -> void:
-	fx_spec["line_style"] = 1 - int(fx_spec.get("line_style", 0))
+	fx_spec["line_style"] = (int(fx_spec.get("line_style", 0)) + 1) % 3
 	_sync_fx_controls()
 
 func _on_fx_reset() -> void:
@@ -369,8 +369,10 @@ func _sync_fx_controls() -> void:
 			vl.text = "%.2fx" % float(fx_spec[k])
 	var ls_btn := fx_panel.find_child("FxLineStyle", true, false) as Button
 	if ls_btn != null:
-		ls_btn.text = "LINE: NOTES AS LINE" if int(fx_spec.get("line_style", 0)) == 1 \
-				else "LINE: STOCK BAR"
+		match int(fx_spec.get("line_style", 0)):
+			1: ls_btn.text = "LINE: NOTES AS LINE"
+			2: ls_btn.text = "LINE: SINGLE NOTE"
+			_: ls_btn.text = "LINE: STOCK BAR"
 
 ## Live FX preview: a mini backdrop (nebulae + grid + judgment line) drawn in
 ## the lower part of the FX panel, so color choices read as they will in-game.
@@ -409,7 +411,7 @@ func _draw_fx_preview(panel_rect: Rect2) -> void:
 	draw_rect(Rect2(pr.position.x, ly - 9.0, pr.size.x, 18.0),
 			Color(lcol.r, lcol.g, lcol.b, 0.10))
 	if int(fx_spec.get("line_style", 0)) == 1:
-		# note capsules standing in for the bar
+		# discrete note capsules standing in for the bar
 		var cw := 34.0
 		var i2 := 0
 		var xx2 := pr.position.x + 4.0
@@ -421,6 +423,13 @@ func _draw_fx_preview(panel_rect: Rect2) -> void:
 					Color(lcol.r, lcol.g, lcol.b, cap_a * 0.8))
 			xx2 += cw
 			i2 += 1
+	elif int(fx_spec.get("line_style", 0)) == 2:
+		# a single note at the center of the line
+		var cx2 := (pr.position.x + pr.end.x) * 0.5
+		draw_rect(Rect2(cx2 - 17.0, ly - 7.0, 34.0, 14.0),
+				Color(lcol.r, lcol.g, lcol.b, 0.9))
+		draw_rect(Rect2(cx2 - 20.0, ly - 8.0, 3.0, 16.0),
+				Color(lcol.r, lcol.g, lcol.b, 0.7))
 	else:
 		draw_rect(Rect2(pr.position.x, ly - 1.5, pr.size.x, 3.0), lcol)
 
